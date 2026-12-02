@@ -14,6 +14,23 @@ MonoBehaviour:
   m_EditorClassIdentifier: Unity.XR.Management::UnityEngine.XR.Management.XRGeneralSettings
   m_Manager: {fileID: 5757812660177090233}
   m_InitManagerOnStart: 1
+--- !u!114 &-1058598439020893658
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f4c3631f5e58749a59194e0cf6baf6d5, type: 3}
+  m_Name: WebGL Providers
+  m_EditorClassIdentifier: Unity.XR.Management::UnityEngine.XR.Management.XRManagerSettings
+  m_RequiresSettingsUpdate: 0
+  m_AutomaticLoading: 0
+  m_AutomaticRunning: 0
+  m_Loaders:
+  - {fileID: 11400000, guid: df41add0c7b02d441bdd973d9cf8acf9, type: 2}
 --- !u!114 &11400000
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -33,6 +50,8 @@ MonoBehaviour:
     settings: {fileID: 9042123953799638658}
   - buildTarget: 1
     settings: {fileID: -6114923558620794582}
+  - buildTarget: 13
+    settings: {fileID: 4010385235572272899}
 --- !u!114 &3271286188545453722
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -49,7 +68,22 @@ MonoBehaviour:
   m_AutomaticLoading: 0
   m_AutomaticRunning: 0
   m_Loaders:
+  - {fileID: 11400000, guid: a203f00128ed6fb44a121730d037c9eb, type: 2}
   - {fileID: 11400000, guid: df41add0c7b02d441bdd973d9cf8acf9, type: 2}
+--- !u!114 &4010385235572272899
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d236b7d11115f2143951f1e14045df39, type: 3}
+  m_Name: WebGL Settings
+  m_EditorClassIdentifier: Unity.XR.Management::UnityEngine.XR.Management.XRGeneralSettings
+  m_Manager: {fileID: -1058598439020893658}
+  m_InitManagerOnStart: 1
 --- !u!114 &5757812660177090233
 MonoBehaviour:
   m_ObjectHideFlags: 0

@@ -22,16 +22,24 @@ public sealed class SnowFootstepAudio : MonoBehaviour
     [SerializeField] private Vector2 _pitchRange = new Vector2(.95f, 1.05f);
     [Tooltip("X = Fresh, Y = Compacted, Z = Ice, W = Wet.")]
     [SerializeField] private Vector4 _regionVolumes = Vector4.one;
+    [Header("Playback (one footstep at a time)")]
+    [Tooltip("Maximum real-time duration of a single footstep, even if the assigned recording is longer.")]
+    [SerializeField, Min(.05f)] private float _maxStepDuration = .45f;
+    [Tooltip("Start time within long recordings. Use 0 for individual footstep clips.")]
+    [SerializeField, Min(0f)] private float _clipStartSeconds = 0f;
+    [Tooltip("Fade out the end of the footstep to avoid a hard cut at the duration limit.")]
+    [SerializeField, Min(0f)] private float _fadeOutSeconds = .035f;
     [Header("3D sound")]
-    [SerializeField, Min(1)] private int _poolSize = 8;
     [SerializeField, Min(.01f)] private float _minDistance = 1.5f;
     [SerializeField, Min(.01f)] private float _maxDistance = 12f;
     [SerializeField] private float _heightOffset = .05f;
     [SerializeField] private bool _debugAudio;
 
-    private GameObject _poolRoot;
-    private AudioSource[] _voices;
-    private double[] _started;
+    private GameObject _audioRoot;
+    private AudioSource _voice;
+    private double _endTime;
+    private float _stepVolume;
+    private bool _stepPlaying;
     private readonly AudioClip[] _lastClip = new AudioClip[4];
     private readonly bool[] _warned = new bool[4];
     private VRSnowFootsteps _subscribed;
@@ -46,8 +54,8 @@ public sealed class SnowFootstepAudio : MonoBehaviour
             enabled = false;
             return;
         }
-        if (_voices == null) CreatePool();
-        else _poolRoot.SetActive(true);
+        if (_voice == null) CreateVoice();
+        else _audioRoot.SetActive(true);
         _subscribed = _footsteps;
         _subscribed.FootstepQueued += PlayFootstep;
     }
@@ -56,54 +64,43 @@ public sealed class SnowFootstepAudio : MonoBehaviour
     {
         if (_subscribed != null) _subscribed.FootstepQueued -= PlayFootstep;
         _subscribed = null;
-        if (_voices != null)
-            foreach (AudioSource voice in _voices)
-                if (voice != null) voice.Stop();
-        if (_poolRoot != null) _poolRoot.SetActive(false);
+        StopStep();
+        if (_audioRoot != null) _audioRoot.SetActive(false);
     }
 
     private void OnDestroy()
     {
-        if (_poolRoot != null) Destroy(_poolRoot);
+        if (_audioRoot != null) Destroy(_audioRoot);
     }
 
-    private void CreatePool()
+    private void CreateVoice()
     {
-        _poolRoot = new GameObject(name + " - Footstep Audio Pool");
-        // World-stationary root: previously played sounds do not follow the player.
-        // Keep it in the same scene as the owner (including additive scenes).
+        _audioRoot = new GameObject(name + " - Footstep Audio");
+        // Keep the source in world space, rather than following the headset.
         if (gameObject.scene.IsValid() && gameObject.scene.isLoaded)
-            UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(_poolRoot, gameObject.scene);
-        _poolRoot.SetActive(false);
-        int count = Mathf.Clamp(_poolSize, 1, 32);
-        _voices = new AudioSource[count];
-        _started = new double[count];
-        for (int i = 0; i < count; i++)
+            UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(_audioRoot, gameObject.scene);
+        _audioRoot.SetActive(false);
+        if (_sourcePrefab != null)
+            _voice = Instantiate(_sourcePrefab, _audioRoot.transform);
+        else
         {
-            AudioSource voice;
-            if (_sourcePrefab != null)
-                voice = Instantiate(_sourcePrefab, _poolRoot.transform);
-            else
-            {
-                var obj = new GameObject();
-                obj.transform.SetParent(_poolRoot.transform, false);
-                voice = obj.AddComponent<AudioSource>();
-            }
-            voice.gameObject.name = "Snow Step Voice " + i;
-            voice.enabled = true;
-            voice.gameObject.SetActive(true);
-            voice.playOnAwake = false;
-            voice.loop = false;
-            voice.clip = null;
-            voice.spatialBlend = 1f;
-            voice.dopplerLevel = 0f;
-            voice.rolloffMode = AudioRolloffMode.Logarithmic;
-            voice.minDistance = Mathf.Max(.01f, _minDistance);
-            voice.maxDistance = Mathf.Max(voice.minDistance, _maxDistance);
-            // Preserve prefab spatialize, mixer output and plugin components.
-            _voices[i] = voice;
+            var obj = new GameObject();
+            obj.transform.SetParent(_audioRoot.transform, false);
+            _voice = obj.AddComponent<AudioSource>();
         }
-        _poolRoot.SetActive(true);
+        _voice.gameObject.name = "Snow Step Voice";
+        _voice.enabled = true;
+        _voice.gameObject.SetActive(true);
+        _voice.playOnAwake = false;
+        _voice.loop = false;
+        _voice.clip = null;
+        _voice.spatialBlend = 1f;
+        _voice.dopplerLevel = 0f;
+        _voice.rolloffMode = AudioRolloffMode.Logarithmic;
+        _voice.minDistance = Mathf.Max(.01f, _minDistance);
+        _voice.maxDistance = Mathf.Max(_voice.minDistance, _maxDistance);
+        // Preserve prefab spatialize, mixer output and plugin components.
+        _audioRoot.SetActive(true);
     }
 
     private AudioClip[] GetClips(int region)
@@ -137,15 +134,23 @@ public sealed class SnowFootstepAudio : MonoBehaviour
         return selected != null ? selected : fallback;
     }
 
-    private int GetVoice()
+    private void StopStep()
     {
-        int oldest = 0;
-        for (int i = 0; i < _voices.Length; i++)
+        if (_voice != null) _voice.Stop();
+        _stepPlaying = false;
+    }
+
+    private void Update()
+    {
+        if (!_stepPlaying || _voice == null) return;
+        double remaining = _endTime - AudioSettings.dspTime;
+        if (remaining <= 0.0)
         {
-            if (!_voices[i].isPlaying) return i;
-            if (_started[i] < _started[oldest]) oldest = i;
+            StopStep();
+            return;
         }
-        return oldest;
+        if (_fadeOutSeconds > 0f)
+            _voice.volume = _stepVolume * Mathf.Clamp01((float)(remaining / _fadeOutSeconds));
     }
 
     private static float RandomBetween(Vector2 range, float min, float max)
@@ -157,7 +162,10 @@ public sealed class SnowFootstepAudio : MonoBehaviour
 
     private void PlayFootstep(Vector3 point, int region, bool isLeft)
     {
-        if (region < 0 || region >= 4 || _voices == null) return;
+        if (region < 0 || region >= 4 || _voice == null) return;
+        // Never let a previous footstep continue under the new one, including
+        // when crossing into a region that has not been assigned a clip yet.
+        StopStep();
         AudioClip clip = PickClip(region);
         if (clip == null)
         {
@@ -169,16 +177,18 @@ public sealed class SnowFootstepAudio : MonoBehaviour
             return;
         }
         _warned[region] = false;
-        if (!_poolRoot.activeSelf) _poolRoot.SetActive(true);
-        int index = GetVoice();
-        AudioSource voice = _voices[index];
-        voice.Stop();
-        voice.transform.position = point + Vector3.up * _heightOffset;
-        voice.clip = clip;
-        voice.pitch = RandomBetween(_pitchRange, .1f, 3f);
-        voice.volume = Mathf.Clamp01(_masterVolume * Mathf.Clamp01(_regionVolumes[region]) * RandomBetween(_volumeVariation, 0f, 1f));
-        voice.Play();
-        _started[index] = AudioSettings.dspTime;
+        if (!_audioRoot.activeSelf) _audioRoot.SetActive(true);
+        _voice.transform.position = point + Vector3.up * _heightOffset;
+        _voice.clip = clip;
+        _voice.pitch = RandomBetween(_pitchRange, .1f, 3f);
+        _stepVolume = Mathf.Clamp01(_masterVolume * Mathf.Clamp01(_regionVolumes[region]) * RandomBetween(_volumeVariation, 0f, 1f));
+        _voice.volume = _stepVolume;
+        float start = Mathf.Clamp(_clipStartSeconds, 0f, Mathf.Max(0f, clip.length - .05f));
+        _voice.time = start;
+        float duration = Mathf.Min(Mathf.Max(.05f, _maxStepDuration), (clip.length - start) / _voice.pitch);
+        _endTime = AudioSettings.dspTime + duration;
+        _stepPlaying = true;
+        _voice.Play();
         _lastClip[region] = clip;
         if (_debugAudio)
             Debug.Log($"Snow audio {(isLeft ? "L" : "R")}: {RegionNames[region]} / {clip.name} at {point}", this);

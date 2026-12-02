@@ -10,7 +10,7 @@ public class VRSnowFootsteps : MonoBehaviour
     [Header("References")]
     [SerializeField] private InteractiveSnow _snowManager;
     [SerializeField] private Transform _head;
-    [Tooltip("Optional: XR rig root, used to detect sudden snap turns/recentering.")]
+    [Tooltip("XR rig/origin root, used as the stable vertical ground-probe reference and to detect horizontal snap turns.")]
     [SerializeField] private Transform _rigRoot;
 
     [Header("Procedural gait (meters)")]
@@ -22,6 +22,8 @@ public class VRSnowFootsteps : MonoBehaviour
 
     [Header("Ground and tracking")]
     [SerializeField, Min(.1f)] private float _maxGroundDistance = 2.5f;
+    [Tooltip("Ray start height above the rig origin. Added to the ray length so looking up cannot shorten the ground probe.")]
+    [SerializeField, Min(.1f)] private float _groundProbeLift = .5f;
     [SerializeField, Min(.05f)] private float _teleportThreshold = .65f;
     [SerializeField, Range(5f, 180f)] private float _snapTurnThreshold = 30f;
     [Tooltip("Optional log of accepted steps and region IDs.")]
@@ -35,7 +37,7 @@ public class VRSnowFootsteps : MonoBehaviour
 
     private Vector3 _lastFrame;
     private Vector3 _lastStep;
-    private Quaternion _lastRigRotation;
+    private float _lastRigYaw;
     private bool _hasSample;
     private bool _left = true;
 
@@ -51,11 +53,27 @@ public class VRSnowFootsteps : MonoBehaviour
 
     private static Vector3 Flat(Vector3 p) { return new Vector3(p.x, 0f, p.z); }
 
-    private void ResetSample(Vector3 p, Quaternion rotation)
+    private float RigYaw()
+    {
+        if (_rigRoot == null) return 0f;
+
+        // Right remains horizontal during pure head/rig pitch, unlike forward
+        // which becomes degenerate when looking straight up or down.
+        Vector3 right = Flat(_rigRoot.right);
+        if (right.sqrMagnitude > .0001f)
+            return Mathf.Atan2(-right.z, right.x) * Mathf.Rad2Deg;
+
+        Vector3 forward = Flat(_rigRoot.forward);
+        return forward.sqrMagnitude > .0001f
+            ? Mathf.Atan2(forward.x, forward.z) * Mathf.Rad2Deg
+            : _lastRigYaw;
+    }
+
+    private void ResetSample(Vector3 p, float yaw)
     {
         _lastFrame = p;
         _lastStep = p;
-        _lastRigRotation = rotation;
+        _lastRigYaw = yaw;
         _hasSample = true;
     }
 
@@ -68,14 +86,14 @@ public class VRSnowFootsteps : MonoBehaviour
         { _hasSample = false; return; }
         Vector3 head = _head.position;
         Vector3 p = Flat(head);
-        Quaternion rotation = _rigRoot != null ? _rigRoot.rotation : Quaternion.identity;
-        if (!_hasSample) { ResetSample(p, rotation); return; }
+        float yaw = RigYaw();
+        if (!_hasSample) { ResetSample(p, yaw); return; }
 
         bool jump = Vector3.Distance(p, _lastFrame) > Mathf.Max(.05f, _teleportThreshold);
-        bool snap = _rigRoot != null && Quaternion.Angle(_lastRigRotation, rotation) >= _snapTurnThreshold;
-        if (jump || snap) { ResetSample(p, rotation); return; }
+        bool snap = _rigRoot != null && Mathf.Abs(Mathf.DeltaAngle(_lastRigYaw, yaw)) >= _snapTurnThreshold;
+        if (jump || snap) { ResetSample(p, yaw); return; }
         _lastFrame = p;
-        _lastRigRotation = rotation;
+        _lastRigYaw = yaw;
 
         // Use net displacement since the last step instead of summing tiny
         // tracking jitters. Small in-place head oscillations do not accumulate.
@@ -90,14 +108,24 @@ public class VRSnowFootsteps : MonoBehaviour
         Vector3 right = Vector3.Cross(Vector3.up, forward).normalized;
         float side = _left ? -1f : 1f;
         Vector3 origin = center + right * (side * Mathf.Max(0f, _stepWidth) * .5f);
-        origin.y = head.y + .10f;
+        // Keep the horizontal step location from tracked movement, but probe
+        // from the rig's stable height rather than the tracked eye height.
+        // Simulated head movement can change Y when looking up while moving.
+        float lift = Mathf.Max(.1f, _groundProbeLift);
+        float referenceY = _rigRoot != null ? _rigRoot.position.y : head.y;
+        origin.y = referenceY + lift;
+        float rayDistance = Mathf.Max(.1f, _maxGroundDistance) + lift;
         Vector3 brushForward = Quaternion.AngleAxis(_brushYawOffset + side * _toeOutDegrees, Vector3.up) * forward;
-        if (_snowManager.TryQueueFootprint(origin, brushForward, _maxGroundDistance,
+        if (_snowManager.TryQueueFootprint(origin, brushForward, rayDistance,
                 out Vector3 hit, out int region))
         {
             if (_debugSteps) Debug.Log($"Snow step {(_left ? "L" : "R")}, region {region}, point {hit}", this);
             _onSnowStep?.Invoke(region);
             FootstepQueued?.Invoke(hit, region, _left);
+        }
+        else if (_debugSteps)
+        {
+            Debug.Log($"Snow step rejected: no valid stamp from {origin}, ray length {rayDistance:F2} m.", this);
         }
         // Maintain alternating gait even if one step is on non-snow ground.
         _left = !_left;
