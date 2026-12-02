@@ -945,10 +945,18 @@ PrefabInstance:
       insertIndex: -1
       addedObject: {fileID: 932320601}
     m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 521555726832732642, guid: f9f107e8ecae49048bda9d4fd7e1d1ec, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1342641012}
     - targetCorrespondingSourceObject: {fileID: 521555727555064247, guid: f9f107e8ecae49048bda9d4fd7e1d1ec, type: 3}
       insertIndex: -1
       addedObject: {fileID: 1856293295}
   m_SourcePrefab: {fileID: 100100000, guid: f9f107e8ecae49048bda9d4fd7e1d1ec, type: 3}
+--- !u!1 &376612665 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 521555726832732642, guid: f9f107e8ecae49048bda9d4fd7e1d1ec, type: 3}
+  m_PrefabInstance: {fileID: 376612664}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1 &393098195
 GameObject:
   m_ObjectHideFlags: 0
@@ -1856,6 +1864,7 @@ GameObject:
   m_Component:
   - component: {fileID: 1043444725}
   - component: {fileID: 1043444726}
+  - component: {fileID: 1043444727}
   m_Layer: 0
   m_Name: SnowManager
   m_TagString: Untagged
@@ -1924,7 +1933,8 @@ MonoBehaviour:
   _drawDistance: 0.3
   _brushSizeMeters: 0.35
   _heightMapResolution: 512
-  _terrains: []
+  _terrains:
+  - {fileID: 0}
   _freshSnow:
     regionName: Fresh Snow
     snowTexture: {fileID: 2800000, guid: cb7a34416abfadf4ab8f008915187d9c, type: 3}
@@ -1968,9 +1978,39 @@ MonoBehaviour:
   _meshSpacingMeters: 0.08
   _maxMeshSegmentsPerAxis: 512
   _castSnowShadows: 1
+  _useLegacyFootTrails: 0
   _groundLayers:
     serializedVersion: 2
     m_Bits: 51
+--- !u!114 &1043444727
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1043444723}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d966cc33ccea5c84da50b21c25fd5338, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::SnowFootstepAudio
+  _footsteps: {fileID: 1342641012}
+  _sourcePrefab: {fileID: 0}
+  _freshSnow:
+  - {fileID: 8300000, guid: 19ed0ab256a4c9446ae87c91133de7fb, type: 3}
+  _compactedSnow:
+  - {fileID: 8300000, guid: 62e940c6107724344a33e99d9fa7388f, type: 3}
+  _iceBreak: []
+  _wetSnow: []
+  _masterVolume: 0.8
+  _volumeVariation: {x: 0.9, y: 1}
+  _pitchRange: {x: 0.95, y: 1.05}
+  _regionVolumes: {x: 1, y: 1, z: 1, w: 1}
+  _poolSize: 8
+  _minDistance: 1.5
+  _maxDistance: 12
+  _heightOffset: 0.05
+  _debugAudio: 0
 --- !u!4 &1067920499 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 5856456428664140278, guid: 700142580560ace4cbddcacbae9ae39b, type: 3}
@@ -2603,12 +2643,38 @@ MonoBehaviour:
   m_CorrespondingSourceObject: {fileID: 521555726832732653, guid: f9f107e8ecae49048bda9d4fd7e1d1ec, type: 3}
   m_PrefabInstance: {fileID: 376612664}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
+  m_GameObject: {fileID: 376612665}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: e0cb9aa70a22847b5925ee5f067c10a9, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+--- !u!114 &1342641012
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 376612665}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 259dc7a3df5d34b4285d83f85823bba1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::VRSnowFootsteps
+  _snowManager: {fileID: 1043444726}
+  _head: {fileID: 1856293299}
+  _rigRoot: {fileID: 1342641010}
+  _stepLength: 0.45
+  _stepWidth: 0.18
+  _toeOutDegrees: 7
+  _brushYawOffset: 0
+  _maxGroundDistance: 2.5
+  _teleportThreshold: 0.65
+  _snapTurnThreshold: 30
+  _debugSteps: 0
+  _onSnowStep:
+    m_PersistentCalls:
+      m_Calls: []
 --- !u!4 &1354434716 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: -8284314572680205605, guid: 700142580560ace4cbddcacbae9ae39b, type: 3}

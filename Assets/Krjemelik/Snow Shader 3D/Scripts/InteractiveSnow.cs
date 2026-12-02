@@ -49,6 +49,8 @@ public class InteractiveSnow : MonoBehaviour
     [SerializeField, Range(.03f, .30f)] private float _meshSpacingMeters = .08f;
     [SerializeField, Range(32, 512)] private int _maxMeshSegmentsPerAxis = 512;
     [SerializeField] private bool _castSnowShadows = true;
+    [Header("Footprint source (VR: leave unchecked)")]
+    [SerializeField] private bool _useLegacyFootTrails = false;
     [Header("Optional physics filtering")]
     [SerializeField] private LayerMask _groundLayers = Physics.DefaultRaycastLayers;
 
@@ -69,6 +71,15 @@ public class InteractiveSnow : MonoBehaviour
     private Rect _world;
     private int _index;
     private bool _ready;
+    public bool IsReady => _ready && isActiveAndEnabled;
+    private struct FootprintStamp
+    {
+        public Vector3 point;
+        public float yaw;
+        public FootprintStamp(Vector3 point, float yaw) { this.point = point; this.yaw = yaw; }
+    }
+    private readonly Queue<FootprintStamp> _pendingStamps = new Queue<FootprintStamp>();
+    private const int MaxPendingStamps = 64;
     private static InteractiveSnow _owner;
     private static readonly int DrawPosition = Shader.PropertyToID("_DrawPosition");
     private static readonly int DrawAngle = Shader.PropertyToID("_DrawAngle");
@@ -120,7 +131,7 @@ public class InteractiveSnow : MonoBehaviour
             { Debug.LogError("InteractiveSnow: failed to create a height map. See graphics settings.", this); Cleanup(); enabled = false; return; }
         }
         _ready = true;
-        if (_trailsPositions == null || _trailsPositions.Length == 0)
+        if (_useLegacyFootTrails && (_trailsPositions == null || _trailsPositions.Length == 0))
             Debug.LogWarning("InteractiveSnow: assign left/right foot transforms to enable footprints.", this);
     }
 
@@ -320,26 +331,66 @@ public class InteractiveSnow : MonoBehaviour
         material.SetVector("_RegionSmoothness", smooth);
     }
 
+    // Public VR API: find ground under a proposed step, then enqueue one stamp.
+    // The nearest non-trigger hit must be a managed TerrainCollider.
+    public bool TryQueueFootprint(Vector3 rayOrigin, Vector3 worldForward,
+        float maxRayDistance, out Vector3 groundPoint, out int regionIndex)
+    {
+        groundPoint = default; regionIndex = -1;
+        if (!IsReady || _useLegacyFootTrails || _pendingStamps.Count >= MaxPendingStamps || maxRayDistance <= 0f)
+            return false;
+        worldForward.y = 0f;
+        if (worldForward.sqrMagnitude < .000001f) return false;
+        if (!Physics.Raycast(rayOrigin, Vector3.down, out RaycastHit hit, maxRayDistance,
+                _groundLayers, QueryTriggerInteraction.Ignore) || !_byCollider.ContainsKey(hit.collider))
+            return false;
+        groundPoint = hit.point;
+        regionIndex = GetRegionIndex(groundPoint);
+        if (regionIndex < 0) return false;
+        float yaw = Mathf.Atan2(worldForward.x, worldForward.z) * Mathf.Rad2Deg;
+        _pendingStamps.Enqueue(new FootprintStamp(groundPoint, yaw));
+        return true;
+    }
+
     private void LateUpdate()
     {
-        if (!_ready || _trailsPositions == null || _trailsPositions.Length == 0) return;
-        Transform trail = _trailsPositions[_index];
-        _index = (_index + 1) % _trailsPositions.Length;
-        if (trail == null) return;
-        if (!Physics.Raycast(trail.position, Vector3.down, out RaycastHit hit, _drawDistance, _groundLayers, QueryTriggerInteraction.Ignore) || !_byCollider.ContainsKey(hit.collider)) return;
-        Vector2 p = new Vector2(hit.point.x, hit.point.z);
+        if (!IsReady) return;
+        if (_useLegacyFootTrails)
+        {
+            _pendingStamps.Clear();
+            if (_trailsPositions == null || _trailsPositions.Length == 0) return;
+            _index %= _trailsPositions.Length;
+            Transform trail = _trailsPositions[_index];
+            _index = (_index + 1) % _trailsPositions.Length;
+            if (trail == null) return;
+            if (Physics.Raycast(trail.position, Vector3.down, out RaycastHit hit, _drawDistance,
+                    _groundLayers, QueryTriggerInteraction.Ignore) && _byCollider.ContainsKey(hit.collider))
+                StampAt(hit.point, trail.eulerAngles.y);
+            return;
+        }
+        // CRT updates are deferred to the next frame. Never overwrite a tile's
+        // material parameters with a second stamp during the same frame.
+        if (_pendingStamps.Count > 0)
+        {
+            FootprintStamp stamp = _pendingStamps.Dequeue();
+            StampAt(stamp.point, stamp.yaw);
+        }
+    }
+
+    private void StampAt(Vector3 point, float yawDegrees)
+    {
+        Vector2 p = new Vector2(point.x, point.z);
         float radius = Mathf.Max(.01f, _brushSizeMeters) * .707107f;
-        // A rotated square brush can overlap adjacent tiles even if its centre is outside them.
         foreach (Tile t in _tiles)
         {
             if (p.x < t.rect.xMin - radius || p.x > t.rect.xMax + radius || p.y < t.rect.yMin - radius || p.y > t.rect.yMax + radius) continue;
             Vector2 uv = new Vector2((p.x - t.rect.xMin) / t.rect.width, (p.y - t.rect.yMin) / t.rect.height);
             t.update.SetVector(DrawPosition, new Vector4(uv.x, uv.y, 0, 0));
-            t.update.SetFloat(DrawAngle, trail.eulerAngles.y * Mathf.Deg2Rad);
+            t.update.SetFloat(DrawAngle, yawDegrees * Mathf.Deg2Rad);
             t.update.SetFloat("_Offset", Mathf.Max(.01f, _brushSizeMeters));
             t.update.SetFloat("_BrushEdgeSoftness", _brushEdgeSoftness);
             t.update.SetFloat(DrawEnabled, 1);
-            t.height.Update(); // at most one stamp per tile per frame
+            t.height.Update();
         }
     }
 
@@ -361,6 +412,7 @@ public class InteractiveSnow : MonoBehaviour
     private void Cleanup()
     {
         _ready = false;
+        _pendingStamps.Clear();
         foreach (Tile t in _tiles)
         {
             if (t.terrain != null && t.snowObject != null) t.terrain.drawHeightmap = t.originalDrawHeightmap;
