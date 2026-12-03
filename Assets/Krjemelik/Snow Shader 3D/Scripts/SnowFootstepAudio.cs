@@ -140,6 +140,9 @@ public sealed class SnowFootstepAudio : MonoBehaviour
         _stepPlaying = false;
     }
 
+    // Called by the snow-mode switch so an old surface's sound cannot linger.
+    public void StopCurrentStep() => StopStep();
+
     private void Update()
     {
         if (!_stepPlaying || _voice == null) return;

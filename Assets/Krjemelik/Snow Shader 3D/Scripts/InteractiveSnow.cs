@@ -5,6 +5,9 @@ using UnityEngine;
 // Use exactly one enabled instance for the selected snow terrains.
 public class InteractiveSnow : MonoBehaviour
 {
+    // Keep these numeric IDs aligned with the shader RGBA channels and audio.
+    public enum SnowType { FreshSnow = 0, CompactedSnow = 1, IceBreak = 2, WetSnow = 3 }
+
     [Serializable]
     public class SnowRegion
     {
@@ -31,6 +34,11 @@ public class InteractiveSnow : MonoBehaviour
     [SerializeField] private SnowRegion _compactedSnow = new SnowRegion { regionName = "Compacted Snow", snowThickness = .10f, footprintDepth = .025f, smoothness = .45f, tint = new Color(.95f, .97f, 1, 1) };
     [SerializeField] private SnowRegion _iceBreak = new SnowRegion { regionName = "Ice Break", snowThickness = .03f, footprintDepth = .003f, smoothness = .8f, tint = new Color(.85f, .94f, 1, 1) };
     [SerializeField] private SnowRegion _wetSnow = new SnowRegion { regionName = "Wet Snow", snowThickness = .15f, footprintDepth = .08f, smoothness = .65f, tint = new Color(.91f, .94f, .97f, 1) };
+    [Header("Single snow type / button switching")]
+    [SerializeField] private bool _singleSnowMode = true;
+    [Tooltip("The first entry is displayed at startup. Each press advances to the next entry, and the last wraps to the first.")]
+    [SerializeField] private SnowType[] _cycleOrder = { SnowType.FreshSnow, SnowType.CompactedSnow, SnowType.WetSnow, SnowType.IceBreak };
+    [SerializeField] private bool _clearFootprintsOnSwitch = true;
     [Header("Global region layout")]
     [Tooltip("Default: thin to thick along world X. Enable to reverse the direction.")]
     [SerializeField] private bool _reverseOrder = false;
@@ -70,8 +78,12 @@ public class InteractiveSnow : MonoBehaviour
     private Texture2D _regionMap;
     private Rect _world;
     private int _index;
+    private int _cyclePosition;
+    private int _activeRegion;
+    private int _footprintsResumeFrame;
     private bool _ready;
     public bool IsReady => _ready && isActiveAndEnabled;
+    public SnowType CurrentSnowType => (SnowType)_activeRegion;
     private struct FootprintStamp
     {
         public Vector3 point;
@@ -123,6 +135,8 @@ public class InteractiveSnow : MonoBehaviour
         if (_tiles.Count == 0) { Debug.LogError("InteractiveSnow: no valid terrains.", this); enabled = false; return; }
         _owner = this;
         _world = Rect.MinMaxRect(minX, minZ, maxX, maxZ);
+        _cyclePosition = 0;
+        _activeRegion = (int)CycleTypeAt(_cyclePosition);
         _regionMap = CreateRegionMap();
         float pixelsPerMeter = Mathf.Max(32, _heightMapResolution) / maxTile;
         foreach (Tile tile in _tiles)
@@ -131,6 +145,7 @@ public class InteractiveSnow : MonoBehaviour
             { Debug.LogError("InteractiveSnow: failed to create a height map. See graphics settings.", this); Cleanup(); enabled = false; return; }
         }
         _ready = true;
+        if (_singleSnowMode) Debug.Log("Snow type: " + RegionName(_activeRegion), this);
         if (_useLegacyFootTrails && (_trailsPositions == null || _trailsPositions.Length == 0))
             Debug.LogWarning("InteractiveSnow: assign left/right foot transforms to enable footprints.", this);
     }
@@ -139,6 +154,19 @@ public class InteractiveSnow : MonoBehaviour
     // R/G/B/A remain Fresh/Compacted/Ice/Wet for the shader and audio API.
     private Texture2D CreateRegionMap()
     {
+        if (_singleSnowMode)
+        {
+            // One shared texel drives every terrain. No mesh or material
+            // recreation is necessary when the selected type changes.
+            var singleMap = new Texture2D(1, 1, TextureFormat.RGBA32, false, true)
+            {
+                name = "Uniform Snow Region Map",
+                wrapMode = TextureWrapMode.Clamp,
+                filterMode = FilterMode.Point
+            };
+            SetUniformRegion(singleMap);
+            return singleMap;
+        }
         SnowRegion[] regions = { _freshSnow, _compactedSnow, _iceBreak, _wetSnow };
         int[] order = { 0, 1, 2, 3 };
         Array.Sort(order, (a, b) =>
@@ -196,6 +224,67 @@ public class InteractiveSnow : MonoBehaviour
         map.SetPixels32(pixels);
         map.Apply(false, false);
         return map;
+    }
+
+    private int CycleCount => _cycleOrder != null && _cycleOrder.Length > 0 ? _cycleOrder.Length : 4;
+
+    private SnowType CycleTypeAt(int position)
+    {
+        if (_cycleOrder != null && _cycleOrder.Length > 0)
+            return (SnowType)Mathf.Clamp((int)_cycleOrder[position % _cycleOrder.Length], 0, 3);
+        // Fallback: thick to thin, preserving the original region IDs.
+        switch (position % 4)
+        {
+            case 1: return SnowType.CompactedSnow;
+            case 2: return SnowType.WetSnow;
+            case 3: return SnowType.IceBreak;
+            default: return SnowType.FreshSnow;
+        }
+    }
+
+    private string RegionName(int region)
+    {
+        switch (region)
+        {
+            case 1: return _compactedSnow.regionName;
+            case 2: return _iceBreak.regionName;
+            case 3: return _wetSnow.regionName;
+            default: return _freshSnow.regionName;
+        }
+    }
+
+    private void SetUniformRegion(Texture2D map)
+    {
+        Color weight = new Color(0, 0, 0, 0);
+        weight[_activeRegion] = 1f;
+        map.SetPixel(0, 0, weight);
+        map.Apply(false, false);
+    }
+
+    // Public UnityEvent / VR button entry point. Only changes runtime data.
+    public void CycleNextSnow()
+    {
+        if (!IsReady || !_singleSnowMode) return;
+        _cyclePosition = (_cyclePosition + 1) % CycleCount;
+        int next = (int)CycleTypeAt(_cyclePosition);
+        if (next == _activeRegion) return;
+        _activeRegion = next;
+        SetUniformRegion(_regionMap);
+        _pendingStamps.Clear();
+        if (_clearFootprintsOnSwitch)
+        {
+            // CRT initialization is deferred; do not submit new stamps until
+            // the new white height maps have been initialized.
+            _footprintsResumeFrame = Time.frameCount + 2;
+            foreach (Tile t in _tiles)
+            {
+                t.update.SetFloat(DrawEnabled, 0);
+                t.height.Initialize();
+            }
+        }
+        var audio = GetComponent<SnowFootstepAudio>();
+        if (audio != null) audio.StopCurrentStep();
+        Debug.Log("Snow type: " + RegionName(_activeRegion), this);
     }
 
     private static float BoundaryBlend(float x, float boundary, float width)
@@ -337,7 +426,7 @@ public class InteractiveSnow : MonoBehaviour
         float maxRayDistance, out Vector3 groundPoint, out int regionIndex)
     {
         groundPoint = default; regionIndex = -1;
-        if (!IsReady || _useLegacyFootTrails || _pendingStamps.Count >= MaxPendingStamps || maxRayDistance <= 0f)
+        if (!IsReady || Time.frameCount < _footprintsResumeFrame || _useLegacyFootTrails || _pendingStamps.Count >= MaxPendingStamps || maxRayDistance <= 0f)
             return false;
         worldForward.y = 0f;
         if (worldForward.sqrMagnitude < .000001f) return false;
@@ -354,7 +443,7 @@ public class InteractiveSnow : MonoBehaviour
 
     private void LateUpdate()
     {
-        if (!IsReady) return;
+        if (!IsReady || Time.frameCount < _footprintsResumeFrame) return;
         if (_useLegacyFootTrails)
         {
             _pendingStamps.Clear();
@@ -401,6 +490,7 @@ public class InteractiveSnow : MonoBehaviour
         foreach (Tile t in _tiles)
             if (worldPosition.x >= t.rect.xMin && worldPosition.x <= t.rect.xMax && worldPosition.z >= t.rect.yMin && worldPosition.z <= t.rect.yMax) { inside = true; break; }
         if (!inside) return -1;
+        if (_singleSnowMode) return _activeRegion;
         Color w = _regionMap.GetPixelBilinear((worldPosition.x - _world.xMin) / _world.width, (worldPosition.z - _world.yMin) / _world.height);
         int index = 0;
         float largest = w.r;
