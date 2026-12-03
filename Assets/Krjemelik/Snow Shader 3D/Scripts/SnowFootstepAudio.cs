@@ -7,6 +7,13 @@ public sealed class SnowFootstepAudio : MonoBehaviour
 {
     [Header("References")]
     [SerializeField] private VRSnowFootsteps _footsteps;
+    [SerializeField] private SnowSoundBinder _workstation;
+
+    public void SelectSurface(int region)
+    {
+        StopStep();
+        if (_workstation != null) _workstation.SelectSurface(region);
+    }
     [Tooltip("Optional AudioSource prefab with Steam Audio Source and Spatialize enabled. Leave empty for standard Unity 3D audio.")]
     [SerializeField] private AudioSource _sourcePrefab;
 
@@ -136,6 +143,7 @@ public sealed class SnowFootstepAudio : MonoBehaviour
 
     private void StopStep()
     {
+        if (_workstation != null) _workstation.StopGroundStep();
         if (_voice != null) _voice.Stop();
         _stepPlaying = false;
     }
@@ -169,6 +177,9 @@ public sealed class SnowFootstepAudio : MonoBehaviour
         // Never let a previous footstep continue under the new one, including
         // when crossing into a region that has not been assigned a clip yet.
         StopStep();
+        Vector3 position = point + Vector3.up * _heightOffset;
+        _stepVolume = Mathf.Clamp01(_masterVolume * Mathf.Clamp01(_regionVolumes[region]) * RandomBetween(_volumeVariation, 0f, 1f));
+        if (_workstation != null && _workstation.TryPlayGroundStep(region, position, _stepVolume)) return;
         AudioClip clip = PickClip(region);
         if (clip == null)
         {
@@ -181,10 +192,9 @@ public sealed class SnowFootstepAudio : MonoBehaviour
         }
         _warned[region] = false;
         if (!_audioRoot.activeSelf) _audioRoot.SetActive(true);
-        _voice.transform.position = point + Vector3.up * _heightOffset;
+        _voice.transform.position = position;
         _voice.clip = clip;
         _voice.pitch = RandomBetween(_pitchRange, .1f, 3f);
-        _stepVolume = Mathf.Clamp01(_masterVolume * Mathf.Clamp01(_regionVolumes[region]) * RandomBetween(_volumeVariation, 0f, 1f));
         _voice.volume = _stepVolume;
         float start = Mathf.Clamp(_clipStartSeconds, 0f, Mathf.Max(0f, clip.length - .05f));
         _voice.time = start;

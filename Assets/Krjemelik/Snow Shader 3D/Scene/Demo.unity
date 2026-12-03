@@ -1169,6 +1169,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::SnowFootstepAudio
   _footsteps: {fileID: 1342641012}
+  _workstation: {fileID: 1826314002}
   _sourcePrefab: {fileID: 0}
   _freshSnow:
   - {fileID: 8300000, guid: 19ed0ab256a4c9446ae87c91133de7fb, type: 3}
@@ -8214,6 +8215,54 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
+--- !u!1001 &1826314001
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 0}
+    m_Modifications:
+    - target: {fileID: 5835644812499314811, guid: 6cfa42609b83b7943bfb5f9855819031, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 9.5
+      objectReference: {fileID: 0}
+    - target: {fileID: 5835644812499314811, guid: 6cfa42609b83b7943bfb5f9855819031, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: -0.04
+      objectReference: {fileID: 0}
+    - target: {fileID: 5835644812499314811, guid: 6cfa42609b83b7943bfb5f9855819031, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 15.23
+      objectReference: {fileID: 0}
+    - target: {fileID: 5637084743641930869, guid: 6cfa42609b83b7943bfb5f9855819031, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4761568681965851640, guid: 6cfa42609b83b7943bfb5f9855819031, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5407603654704825682, guid: 6cfa42609b83b7943bfb5f9855819031, type: 3}
+      propertyPath: m_Name
+      value: Snow Workstation
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: 6cfa42609b83b7943bfb5f9855819031, type: 3}
+--- !u!114 &1826314002 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 2565278067859403827, guid: 6cfa42609b83b7943bfb5f9855819031, type: 3}
+  m_PrefabInstance: {fileID: 1826314001}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 239790714eff94b4db4fe383b3a9ccbc, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::SnowSoundBinder
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0
@@ -8223,3 +8272,4 @@ SceneRoots:
   - {fileID: 1043444725}
   - {fileID: 372879244}
   - {fileID: 323536492}
+  - {fileID: 1826314001}

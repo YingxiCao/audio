@@ -145,6 +145,7 @@ public class InteractiveSnow : MonoBehaviour
             { Debug.LogError("InteractiveSnow: failed to create a height map. See graphics settings.", this); Cleanup(); enabled = false; return; }
         }
         _ready = true;
+        GetComponent<SnowFootstepAudio>()?.SelectSurface(_activeRegion);
         if (_singleSnowMode) Debug.Log("Snow type: " + RegionName(_activeRegion), this);
         if (_useLegacyFootTrails && (_trailsPositions == null || _trailsPositions.Length == 0))
             Debug.LogWarning("InteractiveSnow: assign left/right foot transforms to enable footprints.", this);
@@ -283,7 +284,7 @@ public class InteractiveSnow : MonoBehaviour
             }
         }
         var audio = GetComponent<SnowFootstepAudio>();
-        if (audio != null) audio.StopCurrentStep();
+        if (audio != null) audio.SelectSurface(_activeRegion);
         Debug.Log("Snow type: " + RegionName(_activeRegion), this);
     }
 
