@@ -24,10 +24,16 @@ Shader "Custom/InteractiveSnow/Snow"
         [NoScaleOffset] [Normal] _SnowNormal2("Ice Break Normal", 2D) = "bump" {}
         [NoScaleOffset] [Normal] _SnowNormal3("Wet Snow Normal", 2D) = "bump" {}
         _FreshTileScale("Fresh Snow Tile Scale (relative)", Range(0.1,2)) = 0.5
-        _FreshBlendScale("Fresh Snow Blend Noise Scale", Range(0.02,2)) = 0.25
-        _FreshWarp("Fresh Snow UV Warp", Range(0,0.5)) = 0.18
+        [HideInInspector] _FreshBlendScale("Legacy Fresh Snow Blend Noise Scale", Range(0.02,2)) = 0.25
+        [HideInInspector] _FreshWarp("Legacy Fresh Snow UV Warp", Range(0,0.5)) = 0.18
         _FreshNormalStrength("Fresh Snow Normal Strength", Range(0,2)) = 0.65
         _OtherTileScales("Compacted / Ice / Wet Tile Scale (relative)", Vector) = (.85,1.0,.75,0)
+        _FreshPatchMeters("Fresh Snow Random Patch Size (meters)", Range(.4,4)) = 2.4
+        _CompactedPatchMeters("Compacted Snow Random Patch Size (meters)", Range(.4,4)) = 1.55
+        _IcePatchMeters("Ice Random Patch Size (meters)", Range(.4,4)) = 1.35
+        _WetPatchMeters("Wet Snow Random Patch Size (meters)", Range(.4,4)) = 1.75
+        _IceWetPatchWarp("All Regions Patch Irregularity", Range(0,1.5)) = .85
+        _IceWetBlendSharpness("All Regions Texture Blend Sharpness", Range(1,5)) = 2.8
         _SurfaceTileMeters("Surface Tile Meters (set by manager)", Float) = 2
         _MacroVariation("Natural Color Variation", Range(0,.15)) = .035
         _MicroRelief("Fresh / Compacted / Ice / Wet Relief (meters)", Vector) = (.018,.008,.004,.012)
@@ -56,7 +62,10 @@ Shader "Custom/InteractiveSnow/Snow"
 
         TEXTURE2D(_HeightMap); SAMPLER(sampler_HeightMap);
         TEXTURE2D(_RegionMap); SAMPLER(sampler_RegionMap);
-        TEXTURE2D(_SnowTex0); SAMPLER(sampler_SnowTex0);
+        // Use URP's inline sampler_LinearRepeat (from Core.hlsl), rather than
+        // a sampler tied to the albedo texture. DepthNormals strips albedo
+        // samples while still needing the same sampler for normal maps.
+        TEXTURE2D(_SnowTex0);
         TEXTURE2D(_SnowTex1); TEXTURE2D(_SnowTex2); TEXTURE2D(_SnowTex3);
         TEXTURE2D(_SnowNormal0); TEXTURE2D(_SnowNormal1);
         TEXTURE2D(_SnowNormal2); TEXTURE2D(_SnowNormal3);
@@ -71,6 +80,8 @@ Shader "Custom/InteractiveSnow/Snow"
         float4 _MainTex_ST, _NormalMap_ST, _MetallicGlossMap_ST;
         float _NormalMapAmount, _Metallic, _TessellationAmount;
         float _FreshTileScale, _FreshBlendScale, _FreshWarp, _FreshNormalStrength;
+        float _FreshPatchMeters, _CompactedPatchMeters;
+        float _IcePatchMeters, _WetPatchMeters, _IceWetPatchWarp, _IceWetBlendSharpness;
         float _SurfaceTileMeters, _MacroVariation, _ReliefScaleMeters;
         float _GeometryNormalStrength, _FootprintTintStrength;
         CBUFFER_END
@@ -151,23 +162,83 @@ Shader "Custom/InteractiveSnow/Snow"
             }
             return n;
         }
-        void SampleOrganic(TEXTURE2D_PARAM(albedoMap, albedoSampler), TEXTURE2D_PARAM(normalMap, normalSampler), float2 surfaceUV,
-            float scale, float seed, float normalStrength, out float3 albedo, out float3 normal)
+        // Stable stochastic texture transform per lattice vertex. Explicit
+        // gradients prevent wrong mip levels where the random transform changes.
+        // Albedo and normal use exactly the same UV, rotation and scale.
+        void SampleRandomPatch(TEXTURE2D_PARAM(albedoMap, albedoSampler),
+            TEXTURE2D_PARAM(normalMap, normalSampler), float2 p, float2 dpdx,
+            float2 dpdy, float2 patchID, float seed, out float3 color, out float3 normal)
         {
-            float2 p = surfaceUV * max(scale,.001);
-            float2 q = surfaceUV * max(_FreshBlendScale,.02) + float2(seed,seed*.731);
-            float2 warp = float2(FreshNoise(q + float2(13.1,4.7)),FreshNoise(q + float2(2.9,23.5))) - .5;
-            float2 uvA = p + warp * _FreshWarp;
-            // Rotate the second sample to disrupt strongly directional texture features.
-            float2x2 rot = float2x2(.798636,-.601815,.601815,.798636);
-            float2 uvB = mul(rot,p) * 1.67 + float2(.371 + seed*.13,.729 + seed*.07) - warp * _FreshWarp;
-            float blend = smoothstep(.2,.8,FreshNoise(q + float2(7.7,9.3)));
-            albedo = lerp(SAMPLE_TEXTURE2D(albedoMap, albedoSampler,uvA).rgb,SAMPLE_TEXTURE2D(albedoMap, albedoSampler,uvB).rgb,blend);
-            float3 nA = UnpackNormal(SAMPLE_TEXTURE2D(normalMap, normalSampler,uvA));
-            float3 nB = UnpackNormal(SAMPLE_TEXTURE2D(normalMap, normalSampler,uvB));
-            nB.xy = mul(transpose(rot), nB.xy);
-            float3 n = normalize(lerp(nA,nB,blend));
-            normal = normalize(float3(n.xy * normalStrength,max(n.z,.001)));
+            float2 h = patchID + float2(seed * 1.73, seed * .917);
+            float angle = FreshHash(h + float2(31.9, 7.3)) * TWO_PI;
+            float sn, cs;
+            sincos(angle, sn, cs);
+            float2x2 rotation = float2x2(cs, -sn, sn, cs);
+            float variation = lerp(.78, 1.32, FreshHash(h + float2(5.7, 43.1)));
+            float2 offset = float2(FreshHash(h + float2(17.3, 2.9)),
+                                   FreshHash(h + float2(3.7, 23.6)));
+            float2 uv = mul(rotation, p) * variation + offset;
+            float2 dx = mul(rotation, dpdx) * variation;
+            float2 dy = mul(rotation, dpdy) * variation;
+            color = SAMPLE_TEXTURE2D_GRAD(albedoMap, albedoSampler, uv, dx, dy).rgb;
+            normal = UnpackNormal(SAMPLE_TEXTURE2D_GRAD(normalMap, normalSampler, uv, dx, dy));
+            // Transform the rotated texture's tangent-space direction back
+            // to the common snow tangent frame before blending normals.
+            normal.xy = mul(transpose(rotation), normal.xy);
+        }
+
+        // Irregular triangular lattice: every point blends the same three
+        // vertex-associated samples, and neighboring triangles agree at edges.
+        // Shared surfaceUV is continuous across all Terrain tiles.
+        void SampleStochasticSnow(TEXTURE2D_PARAM(albedoMap, albedoSampler),
+            TEXTURE2D_PARAM(normalMap, normalSampler), float2 surfaceUV,
+            float2 surfaceDX, float2 surfaceDY, float tileScale,
+            float patchMeters, float seed, out float3 albedo, out float3 normal)
+        {
+            float scale = max(tileScale, .001);
+            float2 p = surfaceUV * scale;
+            float2 q = surfaceUV * max(_SurfaceTileMeters, .01) / max(patchMeters, .4);
+            float2 warpSeed = float2(seed * .391, seed * .673);
+            float2 warp = float2(FreshNoise(q * .71 + warpSeed + float2(11.7, 2.4)),
+                                 FreshNoise(q * .71 + warpSeed + float2(3.1, 19.8))) - .5;
+            q += warp * _IceWetPatchWarp;
+
+            // Map to equilateral triangular grid coordinates.
+            float2 g = float2(q.x - q.y * .577350269, q.y * 1.154700538);
+            float2 cell = floor(g);
+            float2 f = frac(g);
+            float2 id0, id1, id2;
+            float3 w;
+            if (f.x + f.y <= 1.0)
+            {
+                id0 = cell;
+                id1 = cell + float2(1, 0);
+                id2 = cell + float2(0, 1);
+                w = float3(1.0 - f.x - f.y, f.x, f.y);
+            }
+            else
+            {
+                id0 = cell + float2(1, 1);
+                id1 = cell + float2(0, 1);
+                id2 = cell + float2(1, 0);
+                w = float3(f.x + f.y - 1.0, 1.0 - f.x, 1.0 - f.y);
+            }
+            // Give the dominant patch more weight so ice cracks stay distinct
+            // rather than becoming a uniform blurry crossfade.
+            w = pow(saturate(w), max(1.0, _IceWetBlendSharpness));
+            w /= max(dot(w, float3(1,1,1)), .00001);
+
+            float3 c0, c1, c2, n0, n1, n2;
+            float2 dx = surfaceDX * scale;
+            float2 dy = surfaceDY * scale;
+            SampleRandomPatch(TEXTURE2D_ARGS(albedoMap, albedoSampler), TEXTURE2D_ARGS(normalMap, normalSampler),
+                p, dx, dy, id0, seed, c0, n0);
+            SampleRandomPatch(TEXTURE2D_ARGS(albedoMap, albedoSampler), TEXTURE2D_ARGS(normalMap, normalSampler),
+                p, dx, dy, id1, seed, c1, n1);
+            SampleRandomPatch(TEXTURE2D_ARGS(albedoMap, albedoSampler), TEXTURE2D_ARGS(normalMap, normalSampler),
+                p, dx, dy, id2, seed, c2, n2);
+            albedo = c0*w.x + c1*w.y + c2*w.z;
+            normal = normalize(n0*w.x + n1*w.y + n2*w.z);
         }
 
 
@@ -201,10 +272,32 @@ Shader "Custom/InteractiveSnow/Snow"
             float thickness = dot(region,_SnowThickness);
             float depth = min(thickness,dot(region,_FootprintDepth));
             float3 c0,n0,c1,n1,c2,n2,c3,n3;
-            SampleOrganic(TEXTURE2D_ARGS(_SnowTex0,sampler_SnowTex0),TEXTURE2D_ARGS(_SnowNormal0,sampler_SnowTex0),surfaceUV,_FreshTileScale,0,_FreshNormalStrength,c0,n0);
-            SampleOrganic(TEXTURE2D_ARGS(_SnowTex1,sampler_SnowTex0),TEXTURE2D_ARGS(_SnowNormal1,sampler_SnowTex0),surfaceUV,_OtherTileScales.x,11,1,c1,n1);
-            SampleOrganic(TEXTURE2D_ARGS(_SnowTex2,sampler_SnowTex0),TEXTURE2D_ARGS(_SnowNormal2,sampler_SnowTex0),surfaceUV,_OtherTileScales.y,29,1,c2,n2);
-            SampleOrganic(TEXTURE2D_ARGS(_SnowTex3,sampler_SnowTex0),TEXTURE2D_ARGS(_SnowNormal3,sampler_SnowTex0),surfaceUV,_OtherTileScales.z,47,1,c3,n3);
+            // Derivatives must be taken before divergent region branches.
+            float2 surfaceDX = ddx(surfaceUV);
+            float2 surfaceDY = ddy(surfaceUV);
+            c0 = c1 = c2 = c3 = float3(0,0,0);
+            n0 = n1 = n2 = n3 = float3(0,0,1);
+            // Sample only regions with nonzero weights, so pure snow uses a
+            // single stochastic material rather than all four (stereo VR).
+            UNITY_BRANCH
+            if (region.r > .00001)
+            {
+                SampleStochasticSnow(TEXTURE2D_ARGS(_SnowTex0,sampler_LinearRepeat),TEXTURE2D_ARGS(_SnowNormal0,sampler_LinearRepeat),
+                    surfaceUV,surfaceDX,surfaceDY,_FreshTileScale,_FreshPatchMeters,0,c0,n0);
+                n0 = normalize(float3(n0.xy * _FreshNormalStrength,max(n0.z,.001)));
+            }
+            UNITY_BRANCH
+            if (region.g > .00001)
+                SampleStochasticSnow(TEXTURE2D_ARGS(_SnowTex1,sampler_LinearRepeat),TEXTURE2D_ARGS(_SnowNormal1,sampler_LinearRepeat),
+                    surfaceUV,surfaceDX,surfaceDY,_OtherTileScales.x,_CompactedPatchMeters,11,c1,n1);
+            UNITY_BRANCH
+            if (region.b > .00001)
+                SampleStochasticSnow(TEXTURE2D_ARGS(_SnowTex2,sampler_LinearRepeat),TEXTURE2D_ARGS(_SnowNormal2,sampler_LinearRepeat),
+                    surfaceUV,surfaceDX,surfaceDY,_OtherTileScales.y,_IcePatchMeters,29,c2,n2);
+            UNITY_BRANCH
+            if (region.a > .00001)
+                SampleStochasticSnow(TEXTURE2D_ARGS(_SnowTex3,sampler_LinearRepeat),TEXTURE2D_ARGS(_SnowNormal3,sampler_LinearRepeat),
+                    surfaceUV,surfaceDX,surfaceDY,_OtherTileScales.z,_WetPatchMeters,47,c3,n3);
             float3 albedo = c0*_RegionTint0.rgb*region.r+c1*_RegionTint1.rgb*region.g+c2*_RegionTint2.rgb*region.b+c3*_RegionTint3.rgb*region.a;
             albedo *= 1 + (FreshNoise(surfaceUV*.17+float2(4.1,21.7))-.5)*2*_MacroVariation;
             float maxDepth = max(max(_FootprintDepth.x,_FootprintDepth.y),max(max(_FootprintDepth.z,_FootprintDepth.w),.00001));
@@ -213,7 +306,7 @@ Shader "Custom/InteractiveSnow/Snow"
             s = (SurfaceData)0;
             s.albedo = albedo*lerp(_Color.rgb,_BottomColor.rgb,tint);
             s.normalTS = normalize(float3(n.xy*max(_NormalMapAmount,0),max(n.z,.001)));
-            s.metallic = saturate(SAMPLE_TEXTURE2D(_MetallicGlossMap,sampler_SnowTex0,surfaceUV).r*_Metallic);
+            s.metallic = saturate(SAMPLE_TEXTURE2D(_MetallicGlossMap,sampler_LinearRepeat,surfaceUV).r*_Metallic);
             s.smoothness = saturate(dot(region,_RegionSmoothness));
             s.occlusion = 1;
             s.alpha = 1;
