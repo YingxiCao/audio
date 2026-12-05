@@ -1,3 +1,4 @@
+using System.Collections;
 using Oculus.Interaction;
 using Oculus.Interaction.Surfaces;
 using UnityEngine;
@@ -13,11 +14,22 @@ public sealed class SnowCycleButton : MonoBehaviour
 {
     [SerializeField] private InteractiveSnow _snowManager;
     [SerializeField] private bool _previewOriginal;
+    [SerializeField] private TMPro.TextMeshPro _sceneLabel;
     private SnowFootstepAudio _audio;
     [SerializeField, Min(0f)] private float _pressCooldown = .25f;
     [Tooltip("In the Unity Editor, press N to test switching without a headset.")]
     [SerializeField] private bool _allowEditorKeyboardTest = true;
 
+    [Header("Press Animation")]
+    [Tooltip("Travel along the button normal, in metres.")]
+    [SerializeField, Min(0f)] private float _pressDepth = .018f;
+    [SerializeField, Min(.01f)] private float _pressSeconds = .07f;
+    [SerializeField, Min(.01f)] private float _returnSeconds = .15f;
+
+    private Coroutine _animation;
+    private BoxCollider _box;
+    private Transform _mixerCap;
+    private Vector3 _restPosition, _capRestPosition, _colliderRestCenter, _surfaceRestPosition;
     private GameObject _target;
     private PokeInteractable _poke;
     private RayInteractable _ray;
@@ -37,17 +49,21 @@ public sealed class SnowCycleButton : MonoBehaviour
         }
 
         BoxCollider box = GetComponent<BoxCollider>();
+        _box = box;
         if (_previewOriginal)
         {
             _audio = _snowManager.GetComponent<SnowFootstepAudio>();
-            var label = new GameObject("Original sample label").AddComponent<TMPro.TextMeshPro>();
-            label.transform.SetParent(transform, false);
-            label.transform.localPosition = box.center + Vector3.up * (box.size.y * .5f + .003f);
-            label.transform.localRotation = Quaternion.Euler(90f, 180f, 0f);
-            label.transform.localScale = Vector3.one * .01f;
-            label.alignment = TMPro.TextAlignmentOptions.Center;
-            label.fontSize = 18f;
-            label.text = "ORIGINAL\nSOUND";
+            if (!_sceneLabel) CreatePreviewLabel(box);
+            // On the DJ mixer the coloured mesh is separate from the labelled hit target.
+            if (TryGetComponent(out Renderer proxy) && !proxy.enabled && transform.parent)
+            {
+                foreach (var mesh in transform.parent.GetComponentsInChildren<MeshFilter>(true))
+                {
+                    if (mesh.name != "dj-mixer_5") continue;
+                    _mixerCap = mesh.transform;
+                    break;
+                }
+            }
         }
         _target = new GameObject("Snow Button XR Interaction");
         _target.SetActive(false);
@@ -76,6 +92,22 @@ public sealed class SnowCycleButton : MonoBehaviour
         _ray.InjectAllRayInteractable(raySurface);
     }
 
+    private void CreatePreviewLabel(BoxCollider box)
+    {
+        var label = new GameObject("Original sample label").AddComponent<TMPro.TextMeshPro>();
+        label.transform.SetParent(transform, false);
+        label.transform.localPosition = box.center + Vector3.up * (box.size.y * .5f + .003f);
+        // The button's forward axis points away from the operator along the rails.
+        label.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+        label.transform.localScale = Vector3.one * .01f;
+        label.alignment = TMPro.TextAlignmentOptions.Center;
+        label.rectTransform.sizeDelta = new Vector2(box.size.x, box.size.z) * 88f;
+        label.enableAutoSizing = true;
+        label.fontSizeMin = .1f;
+        label.fontSizeMax = 18f;
+        label.text = "ORIGINAL\nSOUND";
+    }
+
     private void OnEnable()
     {
         if (_target == null) return;
@@ -87,6 +119,11 @@ public sealed class SnowCycleButton : MonoBehaviour
 
     private void OnDisable()
     {
+        if (_animation != null)
+        {
+            StopCoroutine(_animation);
+            RestoreButton();
+        }
         if (_poke != null) _poke.WhenStateChanged -= OnPokeStateChanged;
         if (_ray != null) _ray.WhenStateChanged -= OnRayStateChanged;
         if (_target != null) _target.SetActive(false);
@@ -115,13 +152,57 @@ public sealed class SnowCycleButton : MonoBehaviour
     // Also usable by an existing UnityEvent button.
     public void Press()
     {
-        if (_snowManager == null || !_snowManager.IsReady ||
+        if (!isActiveAndEnabled || _snowManager == null || !_snowManager.IsReady ||
             Time.unscaledTime < _nextPressTime) return;
         _nextPressTime = Time.unscaledTime + _pressCooldown;
+        if (_animation != null)
+        {
+            StopCoroutine(_animation);
+            RestoreButton();
+        }
+        if (_pressDepth > 0f) _animation = StartCoroutine(AnimatePress());
         if (_previewOriginal)
             _audio?.PreviewOriginal((int)_snowManager.CurrentSnowType, transform.position);
         else
             _snowManager.CycleNextSnow();
+    }
+
+    private IEnumerator AnimatePress()
+    {
+        _restPosition = transform.localPosition;
+        _colliderRestCenter = _box.center;
+        _surfaceRestPosition = _target.transform.localPosition;
+        if (_mixerCap) _capRestPosition = _mixerCap.localPosition;
+
+        Vector3 stroke = -transform.up * _pressDepth;
+        Vector3 localStroke = transform.InverseTransformVector(stroke);
+        Vector3 parentStroke = transform.parent ? transform.parent.InverseTransformVector(stroke) : stroke;
+        Vector3 capStroke = _mixerCap ? _mixerCap.parent.InverseTransformVector(stroke) : Vector3.zero;
+        float down = Mathf.Max(.01f, _pressSeconds);
+        float back = Mathf.Max(.01f, _returnSeconds);
+        float elapsed = 0f;
+        while (elapsed < down + back)
+        {
+            float amount = elapsed < down ? Mathf.SmoothStep(0f, 1f, elapsed / down)
+                : Mathf.SmoothStep(1f, 0f, (elapsed - down) / back);
+            transform.localPosition = _restPosition + parentStroke * amount;
+            if (_mixerCap) _mixerCap.localPosition = _capRestPosition + capStroke * amount;
+            // Keep the ray target and poke plane stationary as the visible cap moves.
+            _box.center = _colliderRestCenter - localStroke * amount;
+            _target.transform.localPosition = _surfaceRestPosition - localStroke * amount;
+            yield return null;
+            elapsed += Time.unscaledDeltaTime;
+        }
+        RestoreButton();
+    }
+
+    private void RestoreButton()
+    {
+        transform.localPosition = _restPosition;
+        if (_mixerCap) _mixerCap.localPosition = _capRestPosition;
+        _box.center = _colliderRestCenter;
+        _target.transform.localPosition = _surfaceRestPosition;
+        _animation = null;
     }
 
 #if UNITY_EDITOR && ENABLE_INPUT_SYSTEM

@@ -12,41 +12,54 @@ using UnityEngine.InputSystem;
 #endif
 
 /// <summary>
-/// 条状滑条（推子）。挂在 GLB 导入后的 "Slider_XX_Y" 节点上。
+/// Fader attached to the Slider_XX_Y node of an imported GLB.
 ///
-/// 拖动方向通过「滑条世界轴在屏幕上的投影」计算，因此与相机方位无关 ——
-/// 相机放哪一侧、什么角度，鼠标往哪拖滑块就往哪走，不会反向。
+/// Dragging follows the slider's world axis projected onto the screen,
+/// so the handle follows the pointer from either side of the workstation.
 ///
-/// 行程上限会在 Awake 时从兄弟节点 SliderTrack_XX_Y 的网格尺寸自动推算，
-/// 保证滑块永远不会滑出滑槽。
+/// Awake uses the mesh dimensions of the sibling SliderTrack_XX_Y
+/// to keep the handle within the track.
 /// </summary>
 [DisallowMultipleComponent]
 public class SliderControl : MonoBehaviour, IPointableElement
 {
-    [Header("行程")]
-    [Tooltip("从中心向前的最大位移（米）。实际值会自动限制在滑轨可容纳范围内")]
+    [Header("Travel")]
+    [Tooltip("Maximum displacement from the center in meters. Limited by the available track length.")]
     public float slideRange = 0.12f;
 
-    [Header("交互")]
-    [Tooltip("沿滑条轴向拖动多少像素走完全程（越大越精细）")]
+    // Endpoints are pivot positions in the imported handle's parent space.
+    [SerializeField, HideInInspector] Vector3 railStart, railEnd, railNormal;
+    bool HasRail => railStart != railEnd;
+    Vector3 Travel => _tf.parent.TransformVector(railEnd - railStart);
+    Vector3 DragAxis => HasRail ? Travel.normalized : _tf.TransformDirection(Vector3.back);
+
+    public void SetRail(Vector3 start, Vector3 end, Vector3 normal)
+    {
+        railStart = start;
+        railEnd = end;
+        railNormal = normal;
+    }
+
+    [Header("Interaction")]
+    [Tooltip("Pixels to drag along the slider axis for full travel. Higher values give finer control.")]
     public float dragPixelsForFullRange = 150f;
     public bool useMouseWheel = true;
     [Range(0f, 1f)] public float smoothing = 0.22f;
-    [Tooltip("拖拽时锁定其他滑条，避免误操作")]
+    [Tooltip("Lock other sliders while dragging to prevent accidental adjustments.")]
     public bool exclusiveDrag = true;
 
-    [Header("VR 交互 (Meta XR Interaction SDK)")]
-    [Tooltip("运行时自动挂载 GrabInteractable / HandGrabInteractable / RayInteractable")]
+    [Header("VR Interaction (Meta XR Interaction SDK)")]
+    [Tooltip("Add GrabInteractable, HandGrabInteractable, and RayInteractable at runtime.")]
     public bool autoSetupVRInteractables = true;
-    [Tooltip("VR 中手部移动多少米走完 0→1 全程；0 表示按滑轨实际行程 2*slideRange 1:1 跟随")]
+    [Tooltip("Hand travel in meters for the full range from 0 to 1. Set to 0 for one-to-one movement over the track length (2 * slideRange).")]
     public float vrDragMetersForFullRange = 0f;
 
-    [Header("状态")]
+    [Header("State")]
     [Range(0f, 1f)] public float value = 0.5f;
 
-    [Header("事件")]
+    [Header("Events")]
     public UnityEvent<float> onValueChanged;
-    [Tooltip("开始拖动时触发一次（用于「拖一次响一声」）")]
+    [Tooltip("Fires once when dragging begins, allowing one sound per drag.")]
     public UnityEvent onDragBegin;
 
     Transform _tf;
@@ -61,14 +74,14 @@ public class SliderControl : MonoBehaviour, IPointableElement
     Plane _vrDragPlane;
     RayInteractable _rayInteractable;
     RayInteractor _activeRayInteractor;
-    bool _inited;                     // 独立初始化标志（不能用 _tf != null 判断）
-    static SliderControl _activeSlider;   // 用对象引用代替 GetInstanceID（Unity 6 已废弃后者）
+    bool _inited;                     // Track initialization separately from the cached transform.
+    static SliderControl _activeSlider;   // Use the object reference to identify the active slider.
     Camera _cam;
     BoxCollider _col;
 
     public event Action<PointerEvent> WhenPointerEventRaised;
 
-    // ---------------- 输入抽象（新旧 Input System 双兼容）----------------
+    // Input handling for both the legacy and new input systems
     static Vector3 PointerPos
     {
         get
@@ -124,10 +137,10 @@ public class SliderControl : MonoBehaviour, IPointableElement
         }
     }
 
-    // ---------------- 生命周期 ----------------
+    // Lifecycle
     void Awake() => EnsureInit();
 
-    /// <summary>幂等初始化。可在 Awake 之外手动调用（编辑器测试用）。</summary>
+    /// <summary>Initialize once. Tests can call this outside Awake.</summary>
     public void EnsureInit()
     {
         if (_inited) return;
@@ -136,14 +149,14 @@ public class SliderControl : MonoBehaviour, IPointableElement
         _baseZ = _tf.localPosition.z;
         if (_cam == null) _cam = Camera.main;
         EnsureCollider();
-        FitRangeToTrack();
+        if (!HasRail) FitRangeToTrack();
         if (Application.isPlaying && autoSetupVRInteractables)
             EnsureVRInteractables();
         _target = Mathf.Clamp01(value);
         Apply();
     }
 
-    /// <summary>从兄弟滑轨节点推算最大安全行程，避免滑块滑出槽</summary>
+    /// <summary>Calculate safe travel from the sibling track so the handle stays in its groove.</summary>
     void FitRangeToTrack()
     {
         float maxOffset = 0.12f;
@@ -163,14 +176,14 @@ public class SliderControl : MonoBehaviour, IPointableElement
                 if (knobMf != null && knobMf.sharedMesh != null)
                     knobDepth = knobMf.sharedMesh.bounds.size.z;
 
-                // 两端各留 4mm 余量
+                // Leave 4 mm of clearance at each end.
                 maxOffset = Mathf.Max(0.01f, trackLen * 0.5f - knobDepth * 0.5f - 0.004f);
             }
         }
 
         if (slideRange > maxOffset)
         {
-            Debug.Log($"[SliderControl] {name}: slideRange {slideRange:F3} 超出滑轨可容纳范围，已限制为 {maxOffset:F3}");
+            Debug.Log($"[SliderControl] {name}: slideRange {slideRange:F3} exceeds the track length and has been limited to {maxOffset:F3}.");
             slideRange = maxOffset;
         }
     }
@@ -207,10 +220,10 @@ public class SliderControl : MonoBehaviour, IPointableElement
         Apply();
     }
 
-    /// <summary>滑条世界轴（local -Z）在屏幕上的投影方向</summary>
+    /// <summary>Project the slider's world axis (local -Z) onto the screen.</summary>
     void ScreenAxis(out float screenX, out float screenY)
     {
-        Vector3 axis = _tf.TransformDirection(Vector3.back);
+        Vector3 axis = DragAxis;
         screenX = Vector3.Dot(axis, _cam.transform.right);
         screenY = Vector3.Dot(axis, _cam.transform.up);
     }
@@ -223,7 +236,7 @@ public class SliderControl : MonoBehaviour, IPointableElement
 
         Vector3 ptr = PointerPos;
 
-        // 按下：拾取
+        // Pick the slider on pointer press.
         if (PointerDown)
         {
             Ray r = _cam.ScreenPointToRay(ptr);
@@ -237,7 +250,7 @@ public class SliderControl : MonoBehaviour, IPointableElement
                         _activeSlider = this;
                         _dragStartPointer = ptr;
                         _dragStartValue = _target;
-                        onDragBegin?.Invoke();       // 拖动开始：只触发一次
+                        onDragBegin?.Invoke();       // Fire once at the start of the drag.
                         onValueChanged?.Invoke(_target);
                     }
                 }
@@ -253,17 +266,17 @@ public class SliderControl : MonoBehaviour, IPointableElement
             }
             else
             {
-                // 鼠标位移
+                // Pointer displacement.
                 float mx = ptr.x - _dragStartPointer.x;
                 float my = ptr.y - _dragStartPointer.y;
 
-                // 滑条轴在屏幕上的方向（单位向量）
+                // Unit vector along the slider axis on screen.
                 ScreenAxis(out float sx, out float sy);
 
-                // 位移在轴向投影上的分量（像素）
+                // Pointer displacement along the axis, in pixels.
                 float along = mx * sx + my * sy;
 
-                // 像素 → 值：拖动 dragPixelsForFullRange 像素 = 走完 0→1
+                // Dragging dragPixelsForFullRange pixels covers the full range from 0 to 1.
                 float delta = along / Mathf.Max(20f, dragPixelsForFullRange);
 
                 SetUserTarget(_dragStartValue + delta);
@@ -282,11 +295,11 @@ public class SliderControl : MonoBehaviour, IPointableElement
         }
     }
 
-    // ---------------- VR 交互 (Meta XR Interaction SDK) ----------------
+    // VR interaction (Meta XR Interaction SDK)
 
     /// <summary>
-    /// 自动为滑块挂载 Meta XR Interaction SDK 所需组件（手柄抓取、裸手抓取、射线点选），
-    /// 并把本脚本作为 IPointableElement 绑定上去。
+    /// Attach the Meta XR components for controller grabs, hand grabs, and ray selection,
+    /// and bind this script as the IPointableElement.
     /// </summary>
     void EnsureVRInteractables()
     {
@@ -343,11 +356,11 @@ public class SliderControl : MonoBehaviour, IPointableElement
 
     void UpdateTargetFromWorldPos(Vector3 worldPos)
     {
-        Vector3 axis = _tf.TransformDirection(Vector3.back);
+        Vector3 axis = DragAxis;
         float alongMeters = Vector3.Dot(worldPos - _vrDragStartWorldPos, axis);
         float fullMeters = vrDragMetersForFullRange > 0f
             ? vrDragMetersForFullRange
-            : Mathf.Max(0.01f, 2f * slideRange);
+            : Mathf.Max(0.001f, HasRail ? Travel.magnitude : 2f * slideRange);
         SetUserTarget(_dragStartValue + alongMeters / fullMeters);
     }
 
@@ -381,7 +394,10 @@ public class SliderControl : MonoBehaviour, IPointableElement
                         ? _tf.position
                         : evt.Pose.position;
 
-                    _vrDragPlane = new Plane(_tf.up, startPos);
+                    Vector3 normal = HasRail
+                        ? _tf.parent.worldToLocalMatrix.transpose.MultiplyVector(railNormal).normalized
+                        : _tf.up;
+                    _vrDragPlane = new Plane(normal, startPos);
                     if (_activeRayInteractor != null && _vrDragPlane.Raycast(_activeRayInteractor.Ray, out float enter) && enter > 0f && enter < 20f)
                         startPos = _activeRayInteractor.Ray.GetPoint(enter);
 
@@ -393,7 +409,7 @@ public class SliderControl : MonoBehaviour, IPointableElement
                 break;
 
             case PointerEventType.Move:
-                // 射线交互由 UpdateVRRayDrag() 通过固定平面实时求交，避免离开小碰撞盒后 Pose 归零跳变
+                // UpdateVRRayDrag intersects a fixed plane so the pose stays continuous when the ray leaves the small collider.
                 if (_vrDragging && evt.Identifier == _vrPointerId && _activeRayInteractor == null)
                 {
                     if (evt.Pose.position != Vector3.zero || evt.Pose.rotation != Quaternion.identity)
@@ -417,8 +433,13 @@ public class SliderControl : MonoBehaviour, IPointableElement
 
     void Apply()
     {
+        if (HasRail)
+        {
+            _tf.localPosition = Vector3.Lerp(railStart, railEnd, value);
+            return;
+        }
         var p = _tf.localPosition;
-        // 双重钳制：value 已 0~1，再保证位移不超过 slideRange
+        // Clamp displacement to slideRange even though the value is already limited to 0 through 1.
         float offset = Mathf.Clamp(Mathf.Lerp(slideRange, -slideRange, Mathf.Clamp01(value)), -slideRange, slideRange);
         p.z = _baseZ + offset;
         _tf.localPosition = p;
@@ -454,17 +475,17 @@ public class SliderControl : MonoBehaviour, IPointableElement
 
     void OnValidate()
     {
-        // 注意：不要在这里给 _tf 赋值，也不要调 Apply()。
-        // OnValidate 会在脚本编译时先于 Awake 执行，如果在这里初始化 _tf，
-        // 会让 EnsureInit 的守卫误判为「已初始化」，从而跳过 _baseZ 的读取。
-        // 防止 Inspector 里手改出过大行程
+        // Leave _tf initialization and Apply() to the runtime initialization path.
+        // OnValidate can run before Awake during compilation. Setting _tf here
+        // could cause initialization to skip reading _baseZ.
+        // Limit the travel distance entered in the Inspector.
         slideRange = Mathf.Clamp(slideRange, 0.01f, 0.14f);
         dragPixelsForFullRange = Mathf.Clamp(dragPixelsForFullRange, 30f, 600f);
 
-        // 注意：这里绝对不要调用 Apply()。
-        // _baseZ 只有在 Awake / EnsureInit 里才会从当前 localPosition 读取，
-        // 编辑模式下 OnValidate 会在脚本重编译、场景加载时被调用，
-        // 此时 _baseZ 仍是 0，Apply() 会把滑块从 z=0.18 推到 z=0 并写进场景，
-        // 表现为「滑块整体脱离滑轨、并且点不到」。
+        // Keep Apply() out of OnValidate.
+        // Awake or EnsureInit captures _baseZ from the current localPosition.
+        // OnValidate can run in Edit Mode during script recompilation or scene loading.
+        // With _baseZ still zero, Apply() could move the handle from z=0.18 to zero and save that position,
+        // leaving the handle off its track and out of reach.
     }
 }

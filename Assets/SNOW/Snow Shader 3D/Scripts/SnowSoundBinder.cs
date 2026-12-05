@@ -3,61 +3,61 @@ using UnityEngine.Events;
 using System.Collections;
 
 /// <summary>
-/// 把 WorkstationConsole 的 5 个滑条值桥接到 SnowSoundSynthesizer 的 5 个物理参数。
+/// Map the workstation's five sliders to the five physical parameters of SnowSoundSynthesizer.
 ///
-/// 滑条 → 参数映射（滑条均为 0~1）：
+/// Slider mappings (each input ranges from 0 to 1):
 ///   var1 → density     50 … 550  (kg/m³)
 ///   var2 → moisture    0  … 0.30
 ///   var3 → compaction  0  … 1
 ///   var4 → crystalSize 0  … 1
 ///   var5 → temperature -30… 0    (°C)
 ///
-/// 发声策略：
-///   loopFootsteps = true  → 每隔 footstepInterval 自动踩一步，推拉时能持续听到音色变化
-///   triggerOnDrag = true  → 滑条一变就立即补一步，操作手感即时
+/// Footstep playback:
+///   loopFootsteps plays a step every footstepInterval so adjustments can be heard continuously.
+///   triggerOnDrag plays a step as soon as a slider value changes.
 /// </summary>
 [RequireComponent(typeof(SnowSoundSynthesizer))]
 [RequireComponent(typeof(AudioSource))]
 public class SnowSoundBinder : MonoBehaviour
 {
-    [Header("数据源")]
-    [Tooltip("留空会自动找同一工作台下的 WorkstationConsole")]
+    [Header("Data Source")]
+    [Tooltip("Leave empty to find WorkstationConsole on the same workstation.")]
     public WorkstationConsole console;
 
-    [Header("参数范围（滑条 0~1 映射到这里）")]
+    [Header("Parameter Ranges (Slider Input 0 to 1)")]
     public Vector2 densityRange     = new Vector2(50f, 550f);
     public Vector2 moistureRange    = new Vector2(0f, 0.30f);
     public Vector2 compactionRange  = new Vector2(0f, 1f);
     public Vector2 crystalRange     = new Vector2(0f, 1f);
     public Vector2 temperatureRange = new Vector2(-30f, 0f);
 
-    [Header("发声")]
-    [Tooltip("持续循环踩雪。默认关闭 —— 只在拖动滑条时响")]
+    [Header("Playback")]
+    [Tooltip("Loop snow footsteps continuously. Off by default for drag-triggered playback.")]
     public bool loopFootsteps = false;
-    [Tooltip("循环模式下两次脚步之间的秒数")]
+    [Tooltip("Seconds between footsteps when looping.")]
     public float footstepInterval = 0.5f;
-    [Tooltip("【已废弃】每次数值变化都触发。会导致脚步永远被重置在起音段，听起来音色不变")]
+    [Tooltip("Deprecated. Triggering on every value change can repeatedly restart the attack and mask changes in tone.")]
     public bool triggerOnDrag = false;
-    [Tooltip("开始拖动某条滑条时响一次（推荐，配合 loopFootsteps=false 就是「拖一次响一声」）")]
+    [Tooltip("Play once when a drag begins. Turn off loopFootsteps for one footstep per drag.")]
     public bool triggerOnDragBegin = true;
-    [Tooltip("启动时随机错开相位，避免 4 台同时响")]
+    [Tooltip("Randomize the initial delay so four workstations can start at different times.")]
     public bool randomizePhase = true;
 
-    [Header("混音")]
+    [Header("Mix")]
     [Range(0f, 2f)] public float volume = 1.0f;
-    [Tooltip("0=2D, 1=完全3D。建议 0.85 让声音跟着工作台定位")]
+    [Tooltip("0 is fully 2D and 1 is fully 3D. Use 0.85 to localize the sound at the workstation.")]
     [Range(0f, 1f)] public float spatialBlend = 0.85f;
     public float minDistance = 1.5f;
     public float maxDistance = 12f;
 
-    [Header("调试")]
+    [Header("Debugging")]
     public bool logParameterChanges = false;
 
     SnowSoundSynthesizer _synth;
     WorkstationLabels _display;
     AudioSource _src;
-    float _nextStep;        // 循环模式的下次触发时间
-    float _lastStepTime = -99f;   // 上次实际触发时间（防抖）
+    float _nextStep;        // Time of the next step during looped playback.
+    float _lastStepTime = -99f;   // Time of the last step, used to debounce triggers.
     bool _subscribed;
     bool _inited;
 
@@ -128,7 +128,7 @@ public class SnowSoundBinder : MonoBehaviour
         EnsureInit();
     }
 
-    /// <summary>幂等初始化：取组件、配 AudioSource、找到 console 并订阅。可手动调用（测试用）。</summary>
+    /// <summary>Initialize once, configure the AudioSource, find the console, and subscribe to its events. Tests can call this directly.</summary>
     public void EnsureInit()
     {
         if (_inited) return;
@@ -136,7 +136,7 @@ public class SnowSoundBinder : MonoBehaviour
         _src = GetComponent<AudioSource>();
         if (_synth == null || _src == null)
         {
-            Debug.LogWarning($"[SnowSoundBinder] {name}: 缺少 SnowSoundSynthesizer 或 AudioSource");
+            Debug.LogWarning($"[SnowSoundBinder] {name}: SnowSoundSynthesizer or AudioSource is missing.");
             return;
         }
         _inited = true;
@@ -149,7 +149,7 @@ public class SnowSoundBinder : MonoBehaviour
             _display = console.GetComponent<WorkstationLabels>();
             console.onVariablesChanged.AddListener(OnVariablesChanged);
 
-            // 订阅每条滑条的「拖动开始」事件
+            // Subscribe to the drag-start event on each slider.
             console.EnsureInit();
             if (console.levers != null)
             {
@@ -185,13 +185,13 @@ public class SnowSoundBinder : MonoBehaviour
 
     void Start()
     {
-        // SnowSoundSynthesizer.Awake 会把 audioSource.volume 强制成 1f，
-        // 这里在 Start（晚于所有 Awake）再覆盖一次，保证我们的音量生效。
+        // SnowSoundSynthesizer.Awake sets audioSource.volume to 1.
+        // Reapply the configured volume in Start after all Awake calls have finished.
         ConfigureAudioSource();
 
         float phase = randomizePhase ? Random.Range(0f, footstepInterval) : 0f;
         _nextStep = Time.time + phase;
-        _lastStepTime = -99f;   // 允许第一次拖动立刻发声
+        _lastStepTime = -99f;   // Allow the first drag to play a step immediately.
     }
 
     void Update()
@@ -203,7 +203,7 @@ public class SnowSoundBinder : MonoBehaviour
         }
     }
 
-    /// <summary>触发一次脚步。0.1s 内重复调用会被忽略，避免拖动时把脚步不断重置在起音段。</summary>
+    /// <summary>Play a footstep. Ignore repeated calls within 0.1 seconds so dragging does not keep restarting the attack.</summary>
     public void Step()
     {
         if (selected >= 0) return;
@@ -213,19 +213,19 @@ public class SnowSoundBinder : MonoBehaviour
         _nextStep = Time.time + footstepInterval;
     }
 
-    /// <summary>拖动开始 → 响一次</summary>
+    /// <summary>Play one footstep when dragging begins.</summary>
     void OnDragBegin()
     {
         if (triggerOnDragBegin) Step();
     }
 
-    // 滑条变化时：更新参数，可选立即补一步
+    // Update parameters on slider changes and optionally play an extra step.
     void OnVariablesChanged(float[] v)
     {
         if (selected >= 0) return;
         if (v == null || v.Length < 5) return;
         Apply(v);
-        if (triggerOnDrag) Step();   // 默认 false
+        if (triggerOnDrag) Step();   // Off by default.
     }
 
     void Apply(float[] v)
@@ -245,7 +245,7 @@ public class SnowSoundBinder : MonoBehaviour
         }
     }
 
-    /// <summary>从 console 读当前值并同步一次（不补脚步）</summary>
+    /// <summary>Read and apply the current console values without triggering another step.</summary>
     public void SyncAll()
     {
         if (_synth == null || console == null) return;
@@ -253,23 +253,23 @@ public class SnowSoundBinder : MonoBehaviour
         if (v != null && v.Length >= 5) Apply(v);
     }
 
-    /// <summary>手动踩一步（可绑到按钮）</summary>
+    /// <summary>Play one step manually. This can be bound to a button.</summary>
     public void StepOnce() => Step();
 
-    /// <summary>开关循环发声</summary>
+    /// <summary>Toggle looped playback.</summary>
     public void SetLooping(bool on) => loopFootsteps = on;
 
     // ────────────────────────────────────────────────────────────
-    //  音色对比演示：在 Play 模式下右键组件 → 「演示：循环 5 个预设」
-    //  会依次播放 5 种雪况，每种响一声，方便直接听差异。
+    // In Play Mode, open the component context menu and select the five-preset demo.
+    // It plays one step for each snow condition for comparison.
     // ────────────────────────────────────────────────────────────
 
-    [ContextMenu("演示：循环 5 个预设（对比音色）")]
+    [ContextMenu("Demo - Cycle Through Five Presets")]
     void DemoPresetsMenu()
     {
         if (!Application.isPlaying)
         {
-            Debug.LogWarning("[SnowSoundBinder] 演示需要先按 Play");
+            Debug.LogWarning("[SnowSoundBinder] Enter Play Mode to run the demo.");
             return;
         }
         StopAllCoroutines();
@@ -278,7 +278,7 @@ public class SnowSoundBinder : MonoBehaviour
 
     IEnumerator DemoPresetsRoutine()
     {
-        string[] names = { "新雪(疏松)", "压实雪", "湿雪(发黏)", "冰壳(脆裂)", "极寒干粉" };
+        string[] names = { "Fresh Snow (Loose)", "Compacted Snow", "Wet Snow (Sticky)", "Ice Break (Brittle Crust)", "Cold Dry Powder" };
         float[][] vals =
         {
             new[] { 0.20f, 0.10f, 0.08f, 0.30f, 0.75f },
@@ -288,7 +288,7 @@ public class SnowSoundBinder : MonoBehaviour
             new[] { 0.15f, 0.02f, 0.10f, 0.15f, 0.98f },
         };
 
-        Debug.Log("[SnowSoundBinder] 开始循环演示 5 种雪况…");
+        Debug.Log("[SnowSoundBinder] Starting the five-preset snow demo.");
         for (int i = 0; i < names.Length; i++)
         {
             var v = vals[i];
@@ -301,40 +301,40 @@ public class SnowSoundBinder : MonoBehaviour
                       $"moisture={_synth.moisture:F2}  temp={_synth.temperature:F1}℃");
             yield return new WaitForSeconds(1.8f);
         }
-        Debug.Log("[SnowSoundBinder] 演示结束");
+        Debug.Log("[SnowSoundBinder] Demo complete.");
     }
 
 
     // ────────────────────────────────────────────────────────────
-    //  测试用预设：在 Inspector 里右键 SnowSoundBinder 组件即可选择
-    //  （Play 模式下也能用，方便对比不同雪况的声音）
+    // Test presets are available from the SnowSoundBinder context menu in the Inspector.
+    // Use them in Play Mode to compare the sounds of different snow conditions.
     // ────────────────────────────────────────────────────────────
 
     void ApplyPreset(string label, float density, float moisture, float compaction, float crystal, float temp)
     {
-        if (console == null) { Debug.LogWarning("[SnowSoundBinder] console 未就绪"); return; }
+        if (console == null) { Debug.LogWarning("[SnowSoundBinder] Console is not ready."); return; }
         console.SetVariablesImmediate(density, moisture, compaction, crystal, temp);
-        // 立刻响一声，方便直接听该预设的音色
+        // Play one step immediately to preview the preset.
         _lastStepTime = -99f;
         Step();
-        Debug.Log($"[SnowSoundBinder] 预设 → {label}  (滑条 {density:F2}/{moisture:F2}/{compaction:F2}/{crystal:F2}/{temp:F2})");
+        Debug.Log($"[SnowSoundBinder] Preset: {label} (sliders: {density:F2}/{moisture:F2}/{compaction:F2}/{crystal:F2}/{temp:F2})");
     }
 
-    [ContextMenu("预设 1：新雪（疏松·干燥·蓬松）")]
-    void PresetFreshSnow() => ApplyPreset("新雪", 0.20f, 0.10f, 0.08f, 0.30f, 0.75f);
+    [ContextMenu("Preset 1 - Fresh Snow (Loose, Dry, Fluffy)")]
+    void PresetFreshSnow() => ApplyPreset("Fresh Snow", 0.20f, 0.10f, 0.08f, 0.30f, 0.75f);
 
-    [ContextMenu("预设 2：压实雪（踩实的雪道）")]
-    void PresetCompactedSnow() => ApplyPreset("压实雪", 0.75f, 0.25f, 0.55f, 0.50f, 0.40f);
+    [ContextMenu("Preset 2 - Compacted Snow (Packed Trail)")]
+    void PresetCompactedSnow() => ApplyPreset("Compacted Snow", 0.75f, 0.25f, 0.55f, 0.50f, 0.40f);
 
-    [ContextMenu("预设 3：湿雪（接近融点·发黏）")]
-    void PresetWetSnow() => ApplyPreset("湿雪", 0.70f, 0.90f, 0.45f, 0.55f, 0.15f);
+    [ContextMenu("Preset 3 - Wet Snow (Sticky, Near Melting)")]
+    void PresetWetSnow() => ApplyPreset("Wet Snow", 0.70f, 0.90f, 0.45f, 0.55f, 0.15f);
 
-    [ContextMenu("预设 4：冰壳（脆裂·咔嚓）")]
-    void PresetIceCrust() => ApplyPreset("冰壳", 0.90f, 0.35f, 0.95f, 0.80f, 0.20f);
+    [ContextMenu("Preset 4 - Ice Break (Brittle Crust)")]
+    void PresetIceCrust() => ApplyPreset("Ice Break", 0.90f, 0.35f, 0.95f, 0.80f, 0.20f);
 
-    [ContextMenu("预设 5：极寒干粉（最清脆）")]
-    void PresetColdPowder() => ApplyPreset("极寒干粉", 0.15f, 0.02f, 0.10f, 0.15f, 0.98f);
+    [ContextMenu("Preset 5 - Cold Dry Powder (Crispest)")]
+    void PresetColdPowder() => ApplyPreset("Cold Dry Powder", 0.15f, 0.02f, 0.10f, 0.15f, 0.98f);
 
-    [ContextMenu("测试：踩一步")]
+    [ContextMenu("Test - Play One Footstep")]
     void MenuStepOnce() => Step();
 }

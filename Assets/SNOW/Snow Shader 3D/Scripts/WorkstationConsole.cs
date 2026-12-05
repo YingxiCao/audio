@@ -3,35 +3,35 @@ using UnityEngine.Events;
 using System;
 
 /// <summary>
-/// 一个工作台：把 5 条滑条的 0~1 值汇总成 5 个变量。
-/// 挂在 GLB 导入后的 "Workstation_XX" 节点上。
-/// levers 数组留空即可 —— Awake 会按名字自动找齐 5 条 Slider。
+/// Collect the five normalized slider values for one workstation.
+/// Attach to the Workstation_XX node of the imported GLB.
+/// Leave levers empty to find all five sliders by name in Awake.
 /// </summary>
 public class WorkstationConsole : MonoBehaviour
 {
     public const int SLIDER_COUNT = 5;
 
-    [Header("五条滑条（按顺序对应变量 1~5）")]
+    [Header("Sliders (Variables 1 to 5 in Order)")]
     public SliderControl[] levers = new SliderControl[SLIDER_COUNT];
 
-    [Header("变量名（仅用于调试输出）")]
+    [Header("Variable Names (Debug Output)")]
     public string[] variableNames = { "Var1", "Var2", "Var3", "Var4", "Var5" };
 
-    [Header("状态（运行时只读）")]
+    [Header("State (Read-Only at Runtime)")]
     [Range(0f, 1f)] public float var1 = 0.5f;
     [Range(0f, 1f)] public float var2 = 0.5f;
     [Range(0f, 1f)] public float var3 = 0.5f;
     [Range(0f, 1f)] public float var4 = 0.5f;
     [Range(0f, 1f)] public float var5 = 0.5f;
 
-    [Header("事件")]
-    /// <summary>参数：长度为 5 的变量数组（0~1）</summary>
+    [Header("Events")]
+    /// <summary>Receives an array of five values ranging from 0 to 1.</summary>
     public UnityEvent<float[]> onVariablesChanged;
 
-    [Tooltip("变化超过该阈值才触发事件，避免每帧都发")]
+    [Tooltip("Fire the event only when a value changes by more than this threshold.")]
     public float eventThreshold = 0.005f;
 
-    [Tooltip("在 Console 打印变量值（调试用）")]
+    [Tooltip("Log the variable values to the Unity Console for debugging.")]
     public bool logChanges = false;
 
     readonly float[] _values = new float[SLIDER_COUNT];
@@ -41,13 +41,13 @@ public class WorkstationConsole : MonoBehaviour
 
     void Awake() => EnsureInit();
 
-    /// <summary>幂等初始化：自动找齐 5 条滑条并订阅事件。可在 Awake 之外手动调用（测试用）。</summary>
+    /// <summary>Initialize once by finding the five sliders and subscribing to their events. Tests can call this outside Awake.</summary>
     public void EnsureInit()
     {
         if (_inited) return;
         _inited = true;
 
-        // 自动补齐：按名字排序取前 5 条
+        // Fill the array with the first five sliders sorted by name.
         if (levers == null || levers.Length < SLIDER_COUNT || levers[0] == null)
         {
             var found = GetComponentsInChildren<SliderControl>(true);
@@ -60,7 +60,7 @@ public class WorkstationConsole : MonoBehaviour
             }
             else if (found.Length > 0)
             {
-                Debug.LogWarning($"[WorkstationConsole] {name}: 只找到 {found.Length} 条滑条，需要 {SLIDER_COUNT} 条");
+                Debug.LogWarning($"[WorkstationConsole] {name}: Found {found.Length} sliders. Expected {SLIDER_COUNT}.");
             }
         }
 
@@ -114,7 +114,7 @@ public class WorkstationConsole : MonoBehaviour
         Debug.Log($"[{name}] " + string.Join("  ", parts));
     }
 
-    /// <summary>返回当前 5 个变量的副本（直接从滑条实时读取，保证是最新值）</summary>
+    /// <summary>Return a copy of the five current values read directly from the sliders.</summary>
     public float[] GetValues()
     {
         for (int i = 0; i < SLIDER_COUNT; i++)
@@ -127,14 +127,14 @@ public class WorkstationConsole : MonoBehaviour
         return copy;
     }
 
-    /// <summary>读取指定序号的变量（0~4）</summary>
+    /// <summary>Read a variable by index (0 to 4).</summary>
     public float GetValue(int index)
     {
         if (index < 0 || index >= SLIDER_COUNT) return 0f;
         return _values[index];
     }
 
-    /// <summary>外部设定（带平滑）</summary>
+    /// <summary>Set a value with smoothing.</summary>
     public void SetVariables(params float[] vals)
     {
         if (levers == null) return;
@@ -142,7 +142,7 @@ public class WorkstationConsole : MonoBehaviour
             if (levers.Length > i && levers[i] != null) levers[i].SetValue(vals[i]);
     }
 
-    /// <summary>外部设定（立即生效，用于初始化）</summary>
+    /// <summary>Set a value immediately during initialization.</summary>
     public void SetVariablesImmediate(params float[] vals)
     {
         if (levers == null) return;

@@ -2,68 +2,68 @@ using UnityEngine;
 using TMPro;
 
 /// <summary>
-/// 工作台的变量标签控制器（运行时可用代码完全控制）。
+/// Controls the workstation's variable labels at runtime.
 ///
-/// 挂在 Workstation_XX 上，会在自身子层级下自动创建 / 维护：
-///   - Legend : 显示器上的 5 行变量图例
-///   - Num1..5: 每条滑条前的序号
+/// Attach to Workstation_XX to create and maintain these child labels:
+///   - Legend: the five variable names on the display
+///   - Num1 through Num5: the number in front of each slider
 ///
-/// 运行时改文字 / 换字体 / 改外观：
+/// Examples of updating label text, font, and appearance at runtime:
 ///   var labels = ws.GetComponent&lt;WorkstationLabels&gt;();
-///   labels.SetVariableName(0, "密度");          // 改第 1 条的变量名
-///   labels.SetVariableNames(new[]{"密度","含水率","压实度","颗粒","温度"});
-///   labels.SetFont(myChineseFontAsset);         // 换字体（比如中文字体）
+///   labels.SetVariableName(0, "Density"); // Rename the first variable.
+///   labels.SetVariableNames(new[]{"Density","Moisture","Compaction","Crystal Structure","Temperature"});
+///   labels.SetFont(myFontAsset); // Apply a different font.
 ///   labels.SetVisible(legend: true, numbers: false);
 ///   labels.SetLegendColor(Color.white);
 ///
-/// 用 [ExecuteAlways] 是为了编辑模式下也能看到（不按 Play 也能预览）。
+/// ExecuteAlways previews the labels in Edit Mode.
 /// </summary>
 [ExecuteAlways]
 [DisallowMultipleComponent]
 public class WorkstationLabels : MonoBehaviour
 {
-    [Header("变量名（索引 0~4 对应第 1~5 条滑条）")]
+    [Header("Variable Names (Indices 0 to 4 for Sliders 1 to 5)")]
     public string[] variableNames = { "DENSITY", "MOISTURE", "COMPACT", "CRYSTAL", "TEMP" };
 
-    [Header("字体资产（留空则自动加载 LiberationSans SDF）")]
+    [Header("Font Asset (Defaults to LiberationSans SDF)")]
     public TMP_FontAsset fontAsset;
 
-    [Header("方向提示（并进图例最后一行）")]
-    [Tooltip("在显示器图例底部追加一行，说明推向哪个方向是变大还是变小")]
+    [Header("Direction Hint (Last Line of Legend)")]
+    [Tooltip("Append a line to the legend showing which drag direction increases or decreases the value.")]
     public bool showDirectionHint = true;
     [Tooltip("Slide up to increase the value and down to decrease it.")]
     public string directionHintText = "UP = MAX      DOWN = MIN";
     public Color directionHintColor = new Color(0.28f, 0.02f, 0.02f, 1f);
 
-    [Header("显示器图例")]
+    [Header("Display Legend")]
     public bool showLegend = true;
     public float legendScale = 0.092f;
     public float legendFontSize = 10f;
     public Color legendColor = new Color(0.02f, 0.12f, 0.16f, 1f);
 
-    [Header("桌面序号")]
+    [Header("Workstation Slider Numbers")]
     public bool showNumbers = true;
     public float numberScale = 0.12f;
     public float numberFontSize = 10f;
     public Color numberColor = new Color(1f, 0.84f, 0.16f, 1f);
 
-    [Header("雪堆标签")]
-    [Tooltip("在每台工作台前的雪堆上方显示名称")]
+    [Header("Snow Pile Labels")]
+    [Tooltip("Display the name above the snow pile in front of each workstation.")]
     public bool showSnowLabel = true;
-    [Tooltip("按工作台序号 01~04 对应")]
+    [Tooltip("Entries correspond to workstations 01 through 04 in order.")]
     public string[] snowPileNames = { "FRESH SNOW", "COMPACTED SNOW", "ICE BREAK", "WET SNOW" };
     public float snowLabelFontSize = 10f;
     public float snowLabelScale = 0.085f;
     public Color snowLabelColor = new Color(1f, 0.90f, 0.25f, 1f);
-    [Tooltip("标签离雪堆顶点再高多少")]
+    [Tooltip("Additional label height above the top of the snow pile.")]
     public float snowLabelGap = 0.13f;
 
-    [Header("布局")]
-    [Tooltip("图例相对于工作台原点的局部坐标")]
+    [Header("Layout")]
+    [Tooltip("Local position of the legend relative to the workstation origin.")]
     public Vector3 legendLocalPosition = new Vector3(0f, 1.415f, -0.285f);
-    [Tooltip("序号比滑条 z 前移多少")]
+    [Tooltip("Forward offset of each number along the Z axis from its slider.")]
     public float numberForwardOffset = 0.20f;
-    [Tooltip("序号离桌面高度")]
+    [Tooltip("Height of the slider numbers above the work surface.")]
     public float numberHeight = 0.955f;
 
     const string kLegendName = "Legend";
@@ -93,15 +93,20 @@ public class WorkstationLabels : MonoBehaviour
     }
     TextMeshPro _snowLabel;
     readonly TextMeshPro[] _numbers = new TextMeshPro[5];
+    [SerializeField] TextMeshPro[] _railNames = new TextMeshPro[WorkstationConsole.SLIDER_COUNT];
     bool _built;
 
-    // ───────────────────────── 生命周期 ─────────────────────────
+    // Lifecycle
 
     void OnEnable()
     {
         EnsureBuilt();
         ApplyAll();
     }
+
+    string ParameterName(int i) =>
+        variableNames != null && i < variableNames.Length && !string.IsNullOrEmpty(variableNames[i])
+            ? variableNames[i] : kDefaultNames[i];
 
     void OnValidate()
     {
@@ -119,28 +124,33 @@ public class WorkstationLabels : MonoBehaviour
         ApplyAll();
     }
 
-    // ───────────────────────── 公开 API ─────────────────────────
+    // Public API
 
-    /// <summary>改单个变量名（index 0~4）</summary>
+    /// <summary>Rename one variable by index (0 to 4).</summary>
     public void SetVariableName(int index, string name)
     {
         if (index < 0 || index >= 5) return;
         if (variableNames == null || variableNames.Length != 5) ResetNamesToDefault();
         variableNames[index] = name;
+        if (_railNames[index]) _railNames[index].text = ParameterName(index);
         RefreshLegendText();
     }
 
-    /// <summary>一次性设置 5 个变量名</summary>
+    /// <summary>Set all five variable names.</summary>
     public void SetVariableNames(string[] names)
     {
         if (names == null) return;
         ResetNamesToDefault();
         for (int i = 0; i < 5 && i < names.Length; i++)
+        {
             variableNames[i] = names[i];
+        }
+        for (int i = 0; i < _railNames.Length; i++)
+            if (_railNames[i]) _railNames[i].text = ParameterName(i);
         RefreshLegendText();
     }
 
-    /// <summary>读取当前 5 个变量名（副本）</summary>
+    /// <summary>Return a copy of the five current variable names.</summary>
     public string[] GetVariableNames()
     {
         var copy = new string[5];
@@ -149,17 +159,17 @@ public class WorkstationLabels : MonoBehaviour
         return copy;
     }
 
-    /// <summary>换字体（会重建网格），比如换成中文字体资产</summary>
+    /// <summary>Apply a different font asset and rebuild the text meshes.</summary>
     public void SetFont(TMP_FontAsset font)
     {
         fontAsset = font;
         ApplyFont();
     }
 
-    /// <summary>读取当前使用的字体</summary>
+    /// <summary>Get the current font.</summary>
     public TMP_FontAsset GetFont() => fontAsset != null ? fontAsset : LoadDefaultFont();
 
-    /// <summary>显示 / 隐藏图例和序号</summary>
+    /// <summary>Show or hide the legend and slider numbers.</summary>
     public void SetVisible(bool legend, bool numbers)
     {
         showLegend = legend;
@@ -180,7 +190,7 @@ public class WorkstationLabels : MonoBehaviour
             if (n != null) { n.color = c; n.ForceMeshUpdate(); }
     }
 
-    /// <summary>改图例字号 / 缩放</summary>
+    /// <summary>Set the legend font size and scale.</summary>
     public void SetLegendStyle(float fontSize, float scale)
     {
         legendFontSize = fontSize;
@@ -193,7 +203,7 @@ public class WorkstationLabels : MonoBehaviour
         }
     }
 
-    /// <summary>改序号字号 / 缩放</summary>
+    /// <summary>Set the font size and scale of the slider numbers.</summary>
     public void SetNumberStyle(float fontSize, float scale)
     {
         numberFontSize = fontSize;
@@ -207,7 +217,7 @@ public class WorkstationLabels : MonoBehaviour
         }
     }
 
-    /// <summary>强制重建全部文字对象（改了布局参数后调用）</summary>
+    /// <summary>Rebuild all text objects after changing layout parameters.</summary>
     public void Rebuild()
     {
         DestroyChildren();
@@ -216,7 +226,7 @@ public class WorkstationLabels : MonoBehaviour
         ApplyAll();
     }
 
-    /// <summary>只刷新图例文本（变量名变了但不想重建对象）</summary>
+    /// <summary>Refresh the legend text after renaming a variable without rebuilding the objects.</summary>
     public void RefreshLegendText()
     {
         if (_legend == null) return;
@@ -224,7 +234,7 @@ public class WorkstationLabels : MonoBehaviour
         _legend.ForceMeshUpdate();
     }
 
-    // ───────────────────────── 内部实现 ─────────────────────────
+    // Implementation
 
     void ResetNamesToDefault()
     {
@@ -239,8 +249,7 @@ public class WorkstationLabels : MonoBehaviour
         if (live) sb.Append(parameterText == null ? "<size=72%><mspace=0.59em>" : "<mspace=0.59em>");
         for (int i = 0; i < 5; i++)
         {
-            string n = (variableNames != null && i < variableNames.Length && !string.IsNullOrEmpty(variableNames[i]))
-                ? variableNames[i] : kDefaultNames[i];
+            string n = ParameterName(i);
             if (i > 0) sb.Append('\n');
             sb.Append(i + 1).Append(" ").Append(n);
             if (live)
@@ -262,7 +271,7 @@ public class WorkstationLabels : MonoBehaviour
         }
         if (live) sb.Append(parameterText == null ? "</mspace></size>" : "</mspace>");
 
-        // 方向提示放在最后一行（TMP 支持富文本，用 <color> 区分颜色）
+        // Put the direction hint on the last line and distinguish it with TMP rich text.
         if (showDirectionHint && !string.IsNullOrEmpty(directionHintText))
         {
             sb.Append("\n<b><color=#")
@@ -289,7 +298,7 @@ public class WorkstationLabels : MonoBehaviour
     {
         if (_built) return;
         if (fontAsset == null) fontAsset = LoadDefaultFont();
-        if (fontAsset == null) return;   // 没字体就什么都不做
+        if (fontAsset == null) return;   // Skip label creation until a font is available.
 
         // Legend
         var legendT = parameterText != null ? parameterText.transform : transform.Find(kLegendName);
@@ -336,7 +345,7 @@ public class WorkstationLabels : MonoBehaviour
         _built = true;
     }
 
-    /// <summary>在雪堆上方创建名称标签（位置和高度从 SnowPile_XX 的 mesh 包围盒推算）</summary>
+    /// <summary>Position the name label above the mesh bounds of SnowPile_XX.</summary>
     void EnsureSnowLabel()
     {
         if (!showSnowLabel) return;
@@ -378,7 +387,7 @@ public class WorkstationLabels : MonoBehaviour
         go.transform.SetParent(transform, false);
         go.transform.localPosition = localPos;
         go.transform.localRotation = Quaternion.identity;
-        // TMP 从相机侧看是背面，用负 X 缩放翻回来
+        // Flip the X scale so the text faces the camera.
         go.transform.localScale = new Vector3(-scale, scale, scale);
 
         var tmp = go.AddComponent<TextMeshPro>();
@@ -387,10 +396,10 @@ public class WorkstationLabels : MonoBehaviour
         tmp.fontSize = fontSize;
         tmp.alignment = align;
         tmp.color = color;
-        tmp.richText = true;   // 方向提示行用了 <size>/<color> 富文本
+        tmp.richText = true;   // The direction hint uses TMP size and color tags.
 
 #if UNITY_EDITOR
-        // 编辑器模式下 AddComponent 不会触发 Awake，而 TMP 的初始化全在 Awake 里
+        // In Edit Mode, AddComponent does not call Awake, where TMP normally initializes.
         go.SendMessage("Awake", SendMessageOptions.DontRequireReceiver);
 #endif
         tmp.ForceMeshUpdate();
