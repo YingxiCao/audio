@@ -47,7 +47,6 @@ public sealed class SnowFootstepAudio : MonoBehaviour
     private double _endTime;
     private float _stepVolume;
     private bool _stepPlaying;
-    private bool _previewing;
     private readonly AudioClip[] _lastClip = new AudioClip[4];
     private readonly bool[] _warned = new bool[4];
     private VRSnowFootsteps _subscribed;
@@ -150,7 +149,6 @@ public sealed class SnowFootstepAudio : MonoBehaviour
             _voice.Stop();
             _voice.loop = false;
         }
-        _previewing = false;
         _stepPlaying = false;
     }
 
@@ -174,7 +172,7 @@ public sealed class SnowFootstepAudio : MonoBehaviour
         _endTime = start + 3.0;
         _voice.PlayScheduled(start);
         _voice.SetScheduledEndTime(_endTime);
-        _stepPlaying = _previewing = true;
+        _stepPlaying = true;
     }
 
     private void Update()
@@ -199,7 +197,7 @@ public sealed class SnowFootstepAudio : MonoBehaviour
 
     private void PlayFootstep(Vector3 point, int region, bool isLeft)
     {
-        if (_previewing && AudioSettings.dspTime < _endTime) return;
+        if (_stepPlaying && AudioSettings.dspTime < _endTime) return;
         if (region < 0 || region >= 4 || _voice == null) return;
         // Never let a previous footstep continue under the new one, including
         // when crossing into a region that has not been assigned a clip yet.

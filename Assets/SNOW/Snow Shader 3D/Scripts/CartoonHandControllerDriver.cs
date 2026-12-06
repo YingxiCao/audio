@@ -3,51 +3,51 @@ using UnityEngine;
 using UnityEngine.XR;
 
 /// <summary>
-/// 直接通过 XR 手柄输入（Trigger / Grip / Thumb）驱动 CartoonHand_L / CartoonHand_R 骨骼弯曲，
-/// 无需 Animator Controller 或重录动画。
-/// 挂在 CartoonHand_L 或 CartoonHand_R 根节点上即可，Awake 时会自动查找 wrist/hand 下的五指骨骼。
+/// Drive the CartoonHand_L and CartoonHand_R finger joints from XR trigger, grip, and thumb input.
+/// The hand animation runs without an Animator Controller or recorded clips.
+/// Attach this component to either hand root. Awake locates the finger joints under wrist/hand.
 /// </summary>
 public class CartoonHandControllerDriver : MonoBehaviour
 {
     public enum HandSide { Left, Right }
 
-    [Header("手部设置")]
-    [Tooltip("留空会尝试根据物体名字是否包含 _L / _R 自动判断")]
+    [Header("Hand Selection")]
+    [Tooltip("With Auto Detect Side From Name enabled, the object name determines the hand side when it contains _L, _R, Left, or Right.")]
     public HandSide handSide = HandSide.Left;
     public bool autoDetectSideFromName = true;
 
-    [Header("弯曲轴向与角度（如果手指往反方向弯，把角度或轴向改成负数即可）")]
-    [Tooltip("食指/中指/无名指/小指的局部旋转轴")]
+    [Header("Finger Curl")]
+    [Tooltip("Local curl axis for the index, middle, ring, and little fingers. Reverse the axis if the fingers bend backward.")]
     public Vector3 fingerCurlAxis = new Vector3(1f, 0f, 0f);
-    [Tooltip("每节指骨最大弯曲角度（度）")]
+    [Tooltip("Maximum curl per finger joint in degrees. Use a negative value to reverse the bend.")]
     public float maxFingerCurlAngle = 70f;
 
-    [Tooltip("大拇指的局部旋转轴")]
+    [Tooltip("Local curl axis for the thumb.")]
     public Vector3 thumbCurlAxis = new Vector3(0f, 1f, 0f);
-    [Tooltip("大拇指每节最大弯曲角度（度）")]
+    [Tooltip("Maximum curl per thumb joint in degrees.")]
     public float maxThumbCurlAngle = 45f;
 
-    [Tooltip("手指平滑过渡速度")]
+    [Tooltip("How quickly the fingers respond to changes in controller input.")]
     public float smoothSpeed = 20f;
 
-    [Header("手腕自动对齐（拖入原手模的 XRHand_Wrist）")]
-    [Tooltip("将场景里 OpenXRLeftHand/XRHand_Wrist 或 OpenXRRightHand/XRHand_Wrist 拖到这里，运行时会自动吸附对齐")]
+    [Header("Wrist Alignment")]
+    [Tooltip("Assign the XRHand_Wrist transform from OpenXRLeftHand or OpenXRRightHand to align the model with the tracked wrist.")]
     public Transform followWristTarget;
-    [Tooltip("CartoonHand 自身的 wrist 骨骼（留空会自动查找名为 wrist 的子物体）")]
+    [Tooltip("The wrist bone in the CartoonHand model. If empty, the script looks for a child named wrist.")]
     public Transform wristBone;
-    [Tooltip("对齐后的局部位置微调（米）")]
+    [Tooltip("Position offset in the tracked wrist's local space, in meters.")]
     public Vector3 wristPositionOffset = Vector3.zero;
-    [Tooltip("对齐后的局部旋转补偿（度），例如若手心朝向差90度可在这里微调")]
+    [Tooltip("Rotation offset in the tracked wrist's local space, in degrees. Adjust this if the model faces the wrong way.")]
     public Vector3 wristRotationOffset = Vector3.zero;
 
-    [Header("骨骼链（留空会在 Awake 自动从 CartoonHand_Rig/wrist/hand 查找）")]
+    [Header("Finger Joints (empty arrays are populated in Awake)")]
     public Transform[] indexJoints;
     public Transform[] midJoints;
     public Transform[] ringJoints;
     public Transform[] littleJoints;
     public Transform[] thumbJoints;
 
-    [Header("PC 调试（勾选后可在不戴头显时用滑条测试弯曲方向）")]
+    [Header("Desktop Testing (use the sliders to pose the hand without a headset)")]
     public bool overrideWithTestValues = false;
     [Range(0f, 1f)] public float testTrigger = 0f;
     [Range(0f, 1f)] public float testGrip = 0f;
@@ -84,7 +84,7 @@ public class CartoonHandControllerDriver : MonoBehaviour
         else if (n.Contains("_r") || n.Contains("right")) handSide = HandSide.Right;
     }
 
-    [ContextMenu("自动绑定五指骨骼")]
+    [ContextMenu("Auto-Bind Finger Joints")]
     public void AutoBindJoints()
     {
         if (wristBone == null)
@@ -206,7 +206,7 @@ public class CartoonHandControllerDriver : MonoBehaviour
         if (root == null) return new Transform[0];
         var list = new List<Transform>(3);
         Transform cur = root;
-        // 最多收集 3 节指骨（忽略末端 _end 空节点）
+        // Collect up to three finger joints to skip the trailing _end node.
         while (cur != null && list.Count < 3)
         {
             list.Add(cur);

@@ -14,7 +14,9 @@ public class VRSnowFootsteps : MonoBehaviour
     [SerializeField] private Transform _rigRoot;
 
     [Header("Procedural gait (meters)")]
-    [SerializeField, Min(.1f)] private float _stepLength = .45f;
+    [SerializeField, Min(.1f)] private float _stepLength = .75f;
+    [Tooltip("Minimum time between footfalls in seconds.")]
+    [SerializeField, Min(0f)] private float _minimumStepInterval = .55f;
     [SerializeField, Min(0f)] private float _stepWidth = .18f;
     [SerializeField, Min(0f)] private float _toeOutDegrees = 7f;
     [Tooltip("Adjust if the brush faces backward, e.g. 180 degrees.")]
@@ -35,6 +37,7 @@ public class VRSnowFootsteps : MonoBehaviour
     // For spatial audio: world hit position, region index, left foot.
     public event Action<Vector3, int, bool> FootstepQueued;
 
+    private double _nextStepTime;
     private Vector3 _lastFrame;
     private Vector3 _lastStep;
     private float _lastRigYaw;
@@ -71,6 +74,7 @@ public class VRSnowFootsteps : MonoBehaviour
 
     private void ResetSample(Vector3 p, float yaw)
     {
+        _nextStepTime = AudioSettings.dspTime;
         _lastFrame = p;
         _lastStep = p;
         _lastRigYaw = yaw;
@@ -92,6 +96,7 @@ public class VRSnowFootsteps : MonoBehaviour
         bool jump = Vector3.Distance(p, _lastFrame) > Mathf.Max(.05f, _teleportThreshold);
         bool snap = _rigRoot != null && Mathf.Abs(Mathf.DeltaAngle(_lastRigYaw, yaw)) >= _snapTurnThreshold;
         if (jump || snap) { ResetSample(p, yaw); return; }
+        bool moved = (p - _lastFrame).sqrMagnitude > 1e-10f;
         _lastFrame = p;
         _lastRigYaw = yaw;
 
@@ -99,11 +104,13 @@ public class VRSnowFootsteps : MonoBehaviour
         // tracking jitters. Small in-place head oscillations do not accumulate.
         float step = Mathf.Max(.1f, _stepLength);
         Vector3 delta = p - _lastStep;
-        if (delta.sqrMagnitude < step * step) return;
+        double now = AudioSettings.dspTime;
+        if (!moved || now < _nextStepTime || delta.sqrMagnitude < step * step) return;
 
-        // One gait event per frame. Keep unconsumed displacement for next frame.
+        // Place the foot at the current location without queuing missed steps.
         Vector3 forward = delta.normalized;
-        Vector3 center = _lastStep + forward * step;
+        Vector3 center = p;
+        _nextStepTime = now + _minimumStepInterval;
         _lastStep = center;
         Vector3 right = Vector3.Cross(Vector3.up, forward).normalized;
         float side = _left ? -1f : 1f;
