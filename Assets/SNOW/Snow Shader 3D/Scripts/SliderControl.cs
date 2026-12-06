@@ -47,6 +47,8 @@ public class SliderControl : MonoBehaviour, IPointableElement
     [Range(0f, 1f)] public float smoothing = 0.22f;
     [Tooltip("Lock other sliders while dragging to prevent accidental adjustments.")]
     public bool exclusiveDrag = true;
+    [Tooltip("Spatial sound played on the first movement of each drag or scroll gesture.")]
+    [SerializeField] private AudioSource _slideStartSound;
 
     [Header("VR Interaction (Meta XR Interaction SDK)")]
     [Tooltip("Add GrabInteractable, HandGrabInteractable, and RayInteractable at runtime.")]
@@ -69,6 +71,9 @@ public class SliderControl : MonoBehaviour, IPointableElement
     float _dragStartValue;
     bool _dragging;
     bool _vrDragging;
+    bool _playSoundOnMove;
+    float _wheelGestureEndsAt;
+    const float WheelGestureGap = 0.25f;
     int _vrPointerId;
     Vector3 _vrDragStartWorldPos;
     Plane _vrDragPlane;
@@ -139,6 +144,7 @@ public class SliderControl : MonoBehaviour, IPointableElement
 
     // Lifecycle
     void Awake() => EnsureInit();
+    void OnDisable() => EndDrag();
 
     /// <summary>Initialize once. Tests can call this outside Awake.</summary>
     public void EnsureInit()
@@ -237,7 +243,7 @@ public class SliderControl : MonoBehaviour, IPointableElement
         Vector3 ptr = PointerPos;
 
         // Pick the slider on pointer press.
-        if (PointerDown)
+        if (PointerDown && !_dragging)
         {
             Ray r = _cam.ScreenPointToRay(ptr);
             if (Physics.Raycast(r, out RaycastHit hit, 100f))
@@ -249,9 +255,7 @@ public class SliderControl : MonoBehaviour, IPointableElement
                         _dragging = true;
                         _activeSlider = this;
                         _dragStartPointer = ptr;
-                        _dragStartValue = _target;
-                        onDragBegin?.Invoke();       // Fire once at the start of the drag.
-                        onValueChanged?.Invoke(_target);
+                        BeginDrag();
                     }
                 }
             }
@@ -261,8 +265,7 @@ public class SliderControl : MonoBehaviour, IPointableElement
         {
             if (PointerUp)
             {
-                _dragging = false;
-                if (_activeSlider == this) _activeSlider = null;
+                EndDrag();
             }
             else
             {
@@ -290,7 +293,11 @@ public class SliderControl : MonoBehaviour, IPointableElement
             {
                 float w = ScrollDelta;
                 if (Mathf.Abs(w) > 0.01f)
+                {
+                    if (Time.unscaledTime >= _wheelGestureEndsAt) _playSoundOnMove = true;
+                    _wheelGestureEndsAt = Time.unscaledTime + WheelGestureGap;
                     SetUserTarget(_target + w * 0.05f);
+                }
             }
         }
     }
@@ -382,6 +389,7 @@ public class SliderControl : MonoBehaviour, IPointableElement
         switch (evt.Type)
         {
             case PointerEventType.Select:
+                if (_vrDragging && evt.Identifier == _vrPointerId) break;
                 if (!exclusiveDrag || _activeSlider == null || _activeSlider == this)
                 {
                     _vrDragging = true;
@@ -402,9 +410,7 @@ public class SliderControl : MonoBehaviour, IPointableElement
                         startPos = _activeRayInteractor.Ray.GetPoint(enter);
 
                     _vrDragStartWorldPos = startPos;
-                    _dragStartValue = _target;
-                    onDragBegin?.Invoke();
-                    onValueChanged?.Invoke(_target);
+                    BeginDrag();
                 }
                 break;
 
@@ -420,11 +426,7 @@ public class SliderControl : MonoBehaviour, IPointableElement
             case PointerEventType.Unselect:
             case PointerEventType.Cancel:
                 if (_vrDragging && evt.Identifier == _vrPointerId)
-                {
-                    _vrDragging = false;
-                    _activeRayInteractor = null;
-                    if (_activeSlider == this) _activeSlider = null;
-                }
+                    EndDrag();
                 break;
         }
 
@@ -449,17 +451,34 @@ public class SliderControl : MonoBehaviour, IPointableElement
 
     public event Action<SliderControl, float> UserAdjusted;
 
+    void BeginDrag()
+    {
+        _dragStartValue = _target;
+        _playSoundOnMove = true;
+        _wheelGestureEndsAt = 0f;
+        onDragBegin?.Invoke();
+        onValueChanged?.Invoke(_target);
+    }
+
     void SetUserTarget(float v)
     {
         float next = Mathf.Clamp01(v);
         if (Mathf.Approximately(next, _target)) return;
         _target = next;
+        if (_playSoundOnMove)
+        {
+            _playSoundOnMove = false;
+            if (_slideStartSound != null && _slideStartSound.isActiveAndEnabled)
+                _slideStartSound.Play();
+        }
         UserAdjusted?.Invoke(this, next);
     }
 
     public void EndDrag()
     {
         _dragging = _vrDragging = false;
+        _playSoundOnMove = false;
+        _wheelGestureEndsAt = 0f;
         _activeRayInteractor = null;
         if (_activeSlider == this) _activeSlider = null;
     }

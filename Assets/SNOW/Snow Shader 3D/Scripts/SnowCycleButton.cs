@@ -15,6 +15,8 @@ public sealed class SnowCycleButton : MonoBehaviour
     [SerializeField] private InteractiveSnow _snowManager;
     [SerializeField] private bool _previewOriginal;
     [SerializeField] private TMPro.TextMeshPro _sceneLabel;
+    [Tooltip("Spatial audio source for the click at this button cap.")]
+    [SerializeField] private AudioSource _pressSound;
     private SnowFootstepAudio _audio;
     [SerializeField, Min(0f)] private float _pressCooldown = .25f;
     [Tooltip("In the Unity Editor, press N to test switching without a headset.")]
@@ -155,6 +157,7 @@ public sealed class SnowCycleButton : MonoBehaviour
         if (!isActiveAndEnabled || _snowManager == null || !_snowManager.IsReady ||
             Time.unscaledTime < _nextPressTime) return;
         _nextPressTime = Time.unscaledTime + _pressCooldown;
+        if (_pressSound != null && _pressSound.isActiveAndEnabled) _pressSound.Play();
         if (_animation != null)
         {
             StopCoroutine(_animation);
