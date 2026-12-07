@@ -9,11 +9,13 @@ using UnityEngine.InputSystem;
 // Attach to the actual button cap, not the whole pillar. The existing box
 // collider defines both the top poke surface and the controller ray target.
 [DisallowMultipleComponent]
+[ExecuteAlways]
 [RequireComponent(typeof(BoxCollider))]
 public sealed class SnowCycleButton : MonoBehaviour
 {
     [SerializeField] private InteractiveSnow _snowManager;
     [SerializeField] private bool _previewOriginal;
+    [SerializeField] private SnowSoundBinder _scoreToCheck;
     [SerializeField] private TMPro.TextMeshPro _sceneLabel;
     [Tooltip("Spatial audio source for the click at this button cap.")]
     [SerializeField] private AudioSource _pressSound;
@@ -41,6 +43,8 @@ public sealed class SnowCycleButton : MonoBehaviour
 
     private void Awake()
     {
+        EnsureCheckCap();
+        if (!Application.isPlaying) return;
         if (_snowManager == null)
             _snowManager = FindAnyObjectByType<InteractiveSnow>();
         if (_snowManager == null)
@@ -52,7 +56,7 @@ public sealed class SnowCycleButton : MonoBehaviour
 
         BoxCollider box = GetComponent<BoxCollider>();
         _box = box;
-        if (_previewOriginal)
+        if (_previewOriginal || _scoreToCheck != null)
         {
             _audio = _snowManager.GetComponent<SnowFootstepAudio>();
             if (!_sceneLabel) CreatePreviewLabel(box);
@@ -62,6 +66,10 @@ public sealed class SnowCycleButton : MonoBehaviour
                 foreach (var mesh in transform.parent.GetComponentsInChildren<MeshFilter>(true))
                 {
                     if (mesh.name != "dj-mixer_5") continue;
+                    if (_scoreToCheck != null)
+                    {
+                        break;
+                    }
                     _mixerCap = mesh.transform;
                     break;
                 }
@@ -94,6 +102,38 @@ public sealed class SnowCycleButton : MonoBehaviour
         _ray.InjectAllRayInteractable(raySurface);
     }
 
+    private void EnsureCheckCap()
+    {
+        if (_scoreToCheck == null || transform.Find("Check Cap") != null || transform.parent == null) return;
+        foreach (var mesh in transform.parent.GetComponentsInChildren<MeshFilter>(true))
+        {
+            if (mesh.name != "dj-mixer_5" || mesh.sharedMesh == null ||
+                !mesh.TryGetComponent(out MeshRenderer sourceRenderer)) continue;
+            var cap = new GameObject("Check Cap");
+            cap.transform.SetParent(mesh.transform.parent, false);
+            cap.transform.localScale = mesh.transform.localScale;
+            cap.transform.rotation = mesh.transform.rotation;
+            cap.AddComponent<MeshFilter>().sharedMesh = mesh.sharedMesh;
+            cap.AddComponent<MeshRenderer>().sharedMaterials = sourceRenderer.sharedMaterials;
+            cap.transform.position += transform.position - cap.transform.TransformPoint(mesh.sharedMesh.bounds.center);
+            cap.transform.SetParent(transform, true);
+            break;
+        }
+    }
+
+#if UNITY_EDITOR
+    private void OnValidate()
+    {
+        UnityEditor.EditorApplication.delayCall += RefreshCheckCap;
+    }
+
+    private void RefreshCheckCap()
+    {
+        if (this == null || Application.isPlaying || !gameObject.scene.IsValid()) return;
+        EnsureCheckCap();
+    }
+#endif
+
     private void CreatePreviewLabel(BoxCollider box)
     {
         var label = new GameObject("Original sample label").AddComponent<TMPro.TextMeshPro>();
@@ -107,7 +147,7 @@ public sealed class SnowCycleButton : MonoBehaviour
         label.enableAutoSizing = true;
         label.fontSizeMin = .1f;
         label.fontSizeMax = 18f;
-        label.text = "ORIGINAL\nSOUND";
+        label.text = _scoreToCheck != null ? "CHECK" : "ORIGINAL\nSOUND";
     }
 
     private void OnEnable()
@@ -164,7 +204,9 @@ public sealed class SnowCycleButton : MonoBehaviour
             RestoreButton();
         }
         if (_pressDepth > 0f) _animation = StartCoroutine(AnimatePress());
-        if (_previewOriginal)
+        if (_scoreToCheck != null)
+            _scoreToCheck.CheckScore();
+        else if (_previewOriginal)
             _audio?.PreviewOriginal((int)_snowManager.CurrentSnowType, transform.position);
         else
             _snowManager.CycleNextSnow();
@@ -211,7 +253,8 @@ public sealed class SnowCycleButton : MonoBehaviour
 #if UNITY_EDITOR && ENABLE_INPUT_SYSTEM
     private void Update()
     {
-        if (_previewOriginal)
+        if (!Application.isPlaying) return;
+        if (_previewOriginal || _scoreToCheck != null)
         {
             if (Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame && Camera.main != null &&
                 Physics.Raycast(Camera.main.ScreenPointToRay(Mouse.current.position.ReadValue()), out RaycastHit hit) &&

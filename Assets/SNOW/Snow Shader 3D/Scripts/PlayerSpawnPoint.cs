@@ -6,36 +6,49 @@ using UnityEngine.XR;
 public sealed class PlayerSpawnPoint : MonoBehaviour
 {
     [SerializeField] private Transform rig;
+    [SerializeField] private Transform eyes;
+
+    private Vector3 initialForward;
+
+    private void Awake()
+    {
+        if (rig != null)
+            initialForward = Vector3.ProjectOnPlane(rig.forward, Vector3.up);
+    }
 
     private IEnumerator Start()
     {
-        var locomotor = rig != null ? rig.GetComponentInChildren<FirstPersonLocomotor>() : null;
-        if (locomotor == null)
-        {
-            Debug.LogError("Player spawn requires an active FirstPersonLocomotor under the assigned rig.", this);
+        if (rig == null || eyes == null || initialForward.sqrMagnitude < 0.0001f)
             yield break;
-        }
 
-        // Let the locomotor initialize its capsule and sample the tracked eyes first.
-        yield return null;
-        while (XRSettings.isDeviceActive)
+        var locomotor = rig.GetComponentInChildren<FirstPersonLocomotor>();
+        if (locomotor == null)
+            yield break;
+
+        // A standalone headset can report an inactive display during the first frame.
+        if (Application.platform == RuntimePlatform.Android || XRSettings.enabled || XRSettings.isDeviceActive)
         {
-            var head = InputDevices.GetDeviceAtXRNode(XRNode.Head);
-            if (head.TryGetFeatureValue(CommonUsages.devicePosition, out _) &&
-                head.TryGetFeatureValue(CommonUsages.deviceRotation, out _) &&
-                (!head.TryGetFeatureValue(CommonUsages.isTracked, out bool tracked) || tracked))
-                break;
-            yield return null;
+            while (true)
+            {
+                var head = InputDevices.GetDeviceAtXRNode(XRNode.Head);
+                if (head.TryGetFeatureValue(CommonUsages.deviceRotation, out _) &&
+                    (!head.TryGetFeatureValue(CommonUsages.isTracked, out bool tracked) || tracked))
+                    break;
+                yield return null;
+            }
         }
-        var facing = Quaternion.Euler(0f, transform.eulerAngles.y, 0f);
-        locomotor.HandleLocomotionEvent(new LocomotionEvent(0, new Pose(transform.position, facing),
-            LocomotionEvent.TranslationType.Absolute, LocomotionEvent.RotationType.Absolute));
-    }
 
-    private void OnDrawGizmosSelected()
-    {
-        Gizmos.color = Color.cyan;
-        Gizmos.DrawWireSphere(transform.position, .12f);
-        Gizmos.DrawRay(transform.position, Quaternion.Euler(0f, transform.eulerAngles.y, 0f) * Vector3.forward);
+        // Sample the camera after tracking has applied its first pose.
+        yield return new WaitForEndOfFrame();
+        Vector3 forward = Vector3.ProjectOnPlane(eyes.forward, Vector3.up);
+        while (forward.sqrMagnitude < 0.0001f)
+        {
+            yield return null;
+            forward = Vector3.ProjectOnPlane(eyes.forward, Vector3.up);
+        }
+        float yaw = Vector3.SignedAngle(forward, initialForward, Vector3.up);
+        var turn = new Pose(Vector3.zero, Quaternion.AngleAxis(yaw, Vector3.up));
+        locomotor.HandleLocomotionEvent(new LocomotionEvent(0, turn,
+            LocomotionEvent.TranslationType.None, LocomotionEvent.RotationType.Relative));
     }
 }

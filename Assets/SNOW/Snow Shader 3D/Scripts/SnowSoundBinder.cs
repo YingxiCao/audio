@@ -23,6 +23,9 @@ public class SnowSoundBinder : MonoBehaviour
     [Header("Data Source")]
     [Tooltip("Leave empty to find WorkstationConsole on the same workstation.")]
     public WorkstationConsole console;
+    [SerializeField] private RectTransform scoreFill;
+    [Tooltip("Normalized per-slider error tolerance treated as an exact match.")]
+    [Range(0f, 0.15f)] public float scoreTolerance = 0.04f;
 
     [Header("Parameter Ranges (Slider Input 0 to 1)")]
     public Vector2 densityRange     = new Vector2(50f, 550f);
@@ -86,6 +89,7 @@ public class SnowSoundBinder : MonoBehaviour
             if (lever != null) lever.EndDrag();
         console.SetVariablesImmediate(profiles[region].Values);
         Apply(profiles[region].Values);
+        DisplayScore(profiles[region].LastCheckedScore);
         console.GetComponent<WorkstationLabels>()?.ShowSnowType(region);
     }
 
@@ -95,6 +99,20 @@ public class SnowSoundBinder : MonoBehaviour
         if (index < 0 || index >= profiles[selected].Values.Length) return;
         profiles[selected].Adjust(index, value);
         Apply(profiles[selected].Values);
+    }
+
+    public void CheckScore()
+    {
+        if (selected < 0) return;
+        SnowConsoleProfile profile = profiles[selected];
+        float match = profile.ComputeScore(scoreTolerance);
+        profile.LastCheckedScore = match;
+        DisplayScore(match);
+    }
+
+    private void DisplayScore(float score)
+    {
+        if (scoreFill != null) scoreFill.anchorMax = new Vector2(score, 1f);
     }
 
     public bool TryPlayGroundStep(int region, Vector3 point, float gain)

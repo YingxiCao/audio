@@ -16,7 +16,7 @@ public class InteractionHintCard : MonoBehaviour
 
     [Header("Orientation")]
     [Tooltip("If enabled, horizontally faces the main camera at runtime.")]
-    public bool billboardToCamera = true;
+    public bool billboardToCamera = false;
 
     [Header("Show Animation")]
     public bool animateOnShow = true;
