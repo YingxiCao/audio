@@ -578,7 +578,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!4 &193915486
 Transform:
   m_ObjectHideFlags: 0
@@ -1146,7 +1146,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 521555726832732652, guid: f9f107e8ecae49048bda9d4fd7e1d1ec, type: 3}
       propertyPath: m_LocalRotation.w
-      value: -0.19944707
+      value: -0.23996058
       objectReference: {fileID: 0}
     - target: {fileID: 521555726832732652, guid: f9f107e8ecae49048bda9d4fd7e1d1ec, type: 3}
       propertyPath: m_LocalRotation.x
@@ -1154,7 +1154,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 521555726832732652, guid: f9f107e8ecae49048bda9d4fd7e1d1ec, type: 3}
       propertyPath: m_LocalRotation.y
-      value: 0.97990865
+      value: 0.97078264
       objectReference: {fileID: 0}
     - target: {fileID: 521555726832732652, guid: f9f107e8ecae49048bda9d4fd7e1d1ec, type: 3}
       propertyPath: m_LocalRotation.z
@@ -1166,7 +1166,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 521555726832732652, guid: f9f107e8ecae49048bda9d4fd7e1d1ec, type: 3}
       propertyPath: m_LocalEulerAnglesHint.y
-      value: 203.009
+      value: 207.768
       objectReference: {fileID: 0}
     - target: {fileID: 521555726832732652, guid: f9f107e8ecae49048bda9d4fd7e1d1ec, type: 3}
       propertyPath: m_LocalEulerAnglesHint.z
@@ -2064,7 +2064,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::SnowCycleButton
   _snowManager: {fileID: 1043444726}
   _previewOriginal: 0
-  _scoreToCheck: {fileID: 0}
   _sceneLabel: {fileID: 0}
   _pressSound: {fileID: 8112467020000003}
   _pressCooldown: 0.25
@@ -8985,7 +8984,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!23 &8112467090000002
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -9078,7 +9077,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::SnowCycleButton
   _snowManager: {fileID: 0}
   _previewOriginal: 1
-  _scoreToCheck: {fileID: 2565278068583654178}
   _sceneLabel: {fileID: 8112467090000009}
   _pressSound: {fileID: 8112467090000012}
   _pressCooldown: 0.25
@@ -12933,7 +12931,14 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::SnowSoundBinder
   console: {fileID: 1650173177938425327}
   scoreFill: {fileID: 8112467080000011}
+  levelUpClip: {fileID: 8300000, guid: f31f756037f22f1498b4f6362c0e1c72, type: 3}
+  levelUpThreshold: 0.98
   scoreTolerance: 0.04
+  highScoreThreshold: 0.85
+  mediumScoreThreshold: 0.35
+  highScoreColor: {r: 0.22, g: 0.85, b: 0.4, a: 1}
+  mediumScoreColor: {r: 1, g: 0.58, b: 0.12, a: 1}
+  lowScoreColor: {r: 0.92, g: 0.24, b: 0.24, a: 1}
   densityRange: {x: 50, y: 550}
   moistureRange: {x: 0, y: 0.3}
   compactionRange: {x: 0, y: 1}
@@ -12941,6 +12946,7 @@ MonoBehaviour:
   temperatureRange: {x: -30, y: 0}
   loopFootsteps: 0
   footstepInterval: 0.5
+  previewStepCount: 4
   triggerOnDrag: 0
   triggerOnDragBegin: 1
   randomizePhase: 1
@@ -17292,7 +17298,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::SnowCycleButton
   _snowManager: {fileID: 0}
   _previewOriginal: 1
-  _scoreToCheck: {fileID: 0}
   _sceneLabel: {fileID: 7462150081900000003}
   _pressSound: {fileID: 8112467020000013}
   _pressCooldown: 0.25

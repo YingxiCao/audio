@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.Events;
+using UnityEngine.UI;
 using System.Collections;
 
 /// <summary>
@@ -24,8 +25,18 @@ public class SnowSoundBinder : MonoBehaviour
     [Tooltip("Leave empty to find WorkstationConsole on the same workstation.")]
     public WorkstationConsole console;
     [SerializeField] private RectTransform scoreFill;
+    [Tooltip("Played once when the score first reaches the level-up threshold.")]
+    [SerializeField] private AudioClip levelUpClip;
+    [Range(0f, 1f)] public float levelUpThreshold = 0.98f;
     [Tooltip("Normalized per-slider error tolerance treated as an exact match.")]
     [Range(0f, 0.15f)] public float scoreTolerance = 0.04f;
+
+    [Header("Score Bar Colors")]
+    [Range(0f, 1f)] public float highScoreThreshold = 0.85f;
+    [Range(0f, 1f)] public float mediumScoreThreshold = 0.35f;
+    public Color highScoreColor = new Color(0.22f, 0.85f, 0.40f, 1f);
+    public Color mediumScoreColor = new Color(1.00f, 0.58f, 0.12f, 1f);
+    public Color lowScoreColor = new Color(0.92f, 0.24f, 0.24f, 1f);
 
     [Header("Parameter Ranges (Slider Input 0 to 1)")]
     public Vector2 densityRange     = new Vector2(50f, 550f);
@@ -37,8 +48,10 @@ public class SnowSoundBinder : MonoBehaviour
     [Header("Playback")]
     [Tooltip("Loop snow footsteps continuously. Off by default for drag-triggered playback.")]
     public bool loopFootsteps = false;
-    [Tooltip("Seconds between footsteps when looping.")]
+    [Tooltip("Seconds between footsteps when looping or previewing the target sound.")]
     public float footstepInterval = 0.5f;
+    [Tooltip("Number of footsteps played when previewing the target answer sound.")]
+    [Min(1)] public int previewStepCount = 4;
     [Tooltip("Deprecated. Triggering on every value change can repeatedly restart the attack and mask changes in tone.")]
     public bool triggerOnDrag = false;
     [Tooltip("Play once when a drag begins. Turn off loopFootsteps for one footstep per drag.")]
@@ -57,12 +70,18 @@ public class SnowSoundBinder : MonoBehaviour
     public bool logParameterChanges = false;
 
     SnowSoundSynthesizer _synth;
+    SnowSoundSynthesizer _previewSynth;
     WorkstationLabels _display;
     AudioSource _src;
+    AudioSource _previewSrc;
+    Graphic _scoreFillGraphic;
+    Coroutine _previewRoutine;
+    readonly float[] _previewValues = new float[WorkstationConsole.SLIDER_COUNT];
     float _nextStep;        // Time of the next step during looped playback.
     float _lastStepTime = -99f;   // Time of the last step, used to debounce triggers.
     bool _subscribed;
     bool _inited;
+    bool _levelUpPlayed;
 
     // Indexed by InteractiveSnow.SnowType, independently of button cycle order.
     readonly SnowConsoleProfile[] profiles = {
@@ -84,12 +103,14 @@ public class SnowSoundBinder : MonoBehaviour
                 if (lever != null) lever.UserAdjusted += AdjustProfile;
         }
         selected = region;
+        _levelUpPlayed = false;
         StopGroundStep();
+        StopPreview();
         foreach (var lever in console.levers)
             if (lever != null) lever.EndDrag();
         console.SetVariablesImmediate(profiles[region].Values);
         Apply(profiles[region].Values);
-        DisplayScore(profiles[region].LastCheckedScore);
+        UpdateScore();
         console.GetComponent<WorkstationLabels>()?.ShowSnowType(region);
     }
 
@@ -97,22 +118,39 @@ public class SnowSoundBinder : MonoBehaviour
     {
         int index = System.Array.IndexOf(console.levers, lever);
         if (index < 0 || index >= profiles[selected].Values.Length) return;
+        StopPreview();
         profiles[selected].Adjust(index, value);
         Apply(profiles[selected].Values);
+        UpdateScore();
     }
 
-    public void CheckScore()
+    private void UpdateScore()
     {
         if (selected < 0) return;
         SnowConsoleProfile profile = profiles[selected];
         float match = profile.ComputeScore(scoreTolerance);
-        profile.LastCheckedScore = match;
+        if (!_levelUpPlayed && match >= levelUpThreshold)
+        {
+            _levelUpPlayed = true;
+            if (levelUpClip != null && _src != null)
+                _src.PlayOneShot(levelUpClip);
+        }
         DisplayScore(match);
     }
 
     private void DisplayScore(float score)
     {
-        if (scoreFill != null) scoreFill.anchorMax = new Vector2(score, 1f);
+        if (scoreFill == null) return;
+        float clamped = Mathf.Clamp01(score);
+        scoreFill.anchorMax = new Vector2(clamped, 1f);
+
+        if (_scoreFillGraphic == null) _scoreFillGraphic = scoreFill.GetComponent<Graphic>();
+        if (_scoreFillGraphic != null)
+        {
+            _scoreFillGraphic.color = clamped >= highScoreThreshold ? highScoreColor
+                : clamped >= mediumScoreThreshold ? mediumScoreColor
+                : lowScoreColor;
+        }
     }
 
     public bool TryPlayGroundStep(int region, Vector3 point, float gain)
@@ -133,8 +171,88 @@ public class SnowSoundBinder : MonoBehaviour
         if (selected >= 0 && _synth != null) _synth.StopFootstep();
     }
 
+    public void PreviewAnswer(int region, Vector3 buttonPosition)
+    {
+        EnsureInit();
+        if (!isActiveAndEnabled || _synth == null || region < 0 || region >= profiles.Length) return;
+
+        EnsurePreviewSynth();
+        StopPreview();
+
+        SnowConsoleProfile profile = profiles[region];
+        for (int i = 0; i < _previewValues.Length; i++)
+            _previewValues[i] = profile.AnswerAt(i);
+
+        _previewSynth.transform.position = buttonPosition;
+        SyncPreviewMix();
+        ApplyParameters(_previewSynth, _previewValues);
+        _previewRoutine = StartCoroutine(PreviewAnswerRoutine());
+    }
+
+    public void StopPreview()
+    {
+        if (_previewRoutine != null)
+        {
+            StopCoroutine(_previewRoutine);
+            _previewRoutine = null;
+        }
+        if (_previewSynth != null) _previewSynth.StopFootstep();
+    }
+
+    void EnsurePreviewSynth()
+    {
+        if (_previewSynth != null) return;
+
+        var previewObj = new GameObject("Answer Preview Synthesizer");
+        if (transform.parent != null) previewObj.transform.SetParent(transform.parent, false);
+        previewObj.SetActive(false);
+
+        _previewSrc = previewObj.AddComponent<AudioSource>();
+        if (_src != null)
+        {
+            _previewSrc.outputAudioMixerGroup = _src.outputAudioMixerGroup;
+            _previewSrc.spatialBlend = _src.spatialBlend;
+            _previewSrc.minDistance = _src.minDistance;
+            _previewSrc.maxDistance = _src.maxDistance;
+            _previewSrc.rolloffMode = _src.rolloffMode;
+            _previewSrc.dopplerLevel = _src.dopplerLevel;
+        }
+
+        _previewSynth = previewObj.AddComponent<SnowSoundSynthesizer>();
+        previewObj.SetActive(true);
+        _previewSynth.FootstepDriven = true;
+        SyncPreviewMix();
+    }
+
+    void SyncPreviewMix()
+    {
+        if (_previewSrc != null) _previewSrc.volume = volume;
+        if (_previewSynth == null || _synth == null) return;
+
+        _previewSynth.frictionMix = _synth.frictionMix;
+        _previewSynth.grainMix = _synth.grainMix;
+        _previewSynth.fluffAirMix = _synth.fluffAirMix;
+        _previewSynth.iceCrackMix = _synth.iceCrackMix;
+        _previewSynth.squelchMix = _synth.squelchMix;
+    }
+
+    IEnumerator PreviewAnswerRoutine()
+    {
+        int count = Mathf.Max(1, previewStepCount);
+        float interval = Mathf.Max(0.15f, footstepInterval);
+        for (int i = 0; i < count; i++)
+        {
+            if (_previewSynth == null) yield break;
+            _previewSynth.TriggerFootstep();
+            if (i + 1 < count) yield return new WaitForSeconds(interval);
+        }
+        _previewRoutine = null;
+    }
+
     void OnDestroy()
     {
+        StopPreview();
+        if (_previewSynth != null) Destroy(_previewSynth.gameObject);
         if (selected >= 0 && console != null)
             foreach (var lever in console.levers)
                 if (lever != null) lever.UserAdjusted -= AdjustProfile;
@@ -194,6 +312,7 @@ public class SnowSoundBinder : MonoBehaviour
 
     void OnDisable()
     {
+        StopPreview();
         if (console != null && _subscribed)
         {
             console.onVariablesChanged.RemoveListener(OnVariablesChanged);
@@ -234,6 +353,7 @@ public class SnowSoundBinder : MonoBehaviour
     /// <summary>Play one footstep when dragging begins.</summary>
     void OnDragBegin()
     {
+        StopPreview();
         if (triggerOnDragBegin) Step();
     }
 
@@ -248,11 +368,7 @@ public class SnowSoundBinder : MonoBehaviour
 
     void Apply(float[] v)
     {
-        _synth.SetDensity(Mathf.Lerp(densityRange.x, densityRange.y, Mathf.Clamp01(v[0])));
-        _synth.SetMoisture(Mathf.Lerp(moistureRange.x, moistureRange.y, Mathf.Clamp01(v[1])));
-        _synth.SetCompaction(Mathf.Lerp(compactionRange.x, compactionRange.y, Mathf.Clamp01(v[2])));
-        _synth.SetCrystalSize(Mathf.Lerp(crystalRange.x, crystalRange.y, Mathf.Clamp01(v[3])));
-        _synth.SetTemperature(Mathf.Lerp(temperatureRange.x, temperatureRange.y, Mathf.Clamp01(v[4])));
+        ApplyParameters(_synth, v);
         if (_display != null) _display.ShowParameters(v, _synth);
 
         if (logParameterChanges)
@@ -261,6 +377,15 @@ public class SnowSoundBinder : MonoBehaviour
                       $"compaction={_synth.compaction:F2}  crystal={_synth.crystalSize:F2}  temp={_synth.temperature:F1}°C  " +
                       $"| step={Mathf.Lerp(0.34f,0.21f, _synth.compaction*0.7f+Mathf.InverseLerp(50f,550f,_synth.density)*0.3f):F2}s");
         }
+    }
+
+    void ApplyParameters(SnowSoundSynthesizer target, float[] v)
+    {
+        target.SetDensity(Mathf.Lerp(densityRange.x, densityRange.y, Mathf.Clamp01(v[0])));
+        target.SetMoisture(Mathf.Lerp(moistureRange.x, moistureRange.y, Mathf.Clamp01(v[1])));
+        target.SetCompaction(Mathf.Lerp(compactionRange.x, compactionRange.y, Mathf.Clamp01(v[2])));
+        target.SetCrystalSize(Mathf.Lerp(crystalRange.x, crystalRange.y, Mathf.Clamp01(v[3])));
+        target.SetTemperature(Mathf.Lerp(temperatureRange.x, temperatureRange.y, Mathf.Clamp01(v[4])));
     }
 
     /// <summary>Read and apply the current console values without triggering another step.</summary>

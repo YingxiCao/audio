@@ -6,7 +6,6 @@ public abstract class SnowConsoleProfile
     private readonly float[] weights;
     public float[] Values { get; }
     public bool Edited { get; private set; }
-    public float LastCheckedScore { get; set; }
 
     protected SnowConsoleProfile(
         float density, float moisture, float compaction, float crystalSize, float temperature,
@@ -16,6 +15,8 @@ public abstract class SnowConsoleProfile
         this.weights = (weights != null && weights.Length == answer.Length) ? weights : DefaultWeights;
         Values = new float[answer.Length];
     }
+
+    public float AnswerAt(int index) => answer[index];
 
     public float ErrorAt(int index) => System.Math.Abs(Values[index] - answer[index]);
 

@@ -143,7 +143,11 @@ public sealed class SnowFootstepAudio : MonoBehaviour
 
     private void StopStep()
     {
-        if (_workstation != null) _workstation.StopGroundStep();
+        if (_workstation != null)
+        {
+            _workstation.StopGroundStep();
+            _workstation.StopPreview();
+        }
         if (_voice != null)
         {
             _voice.Stop();
@@ -157,10 +161,16 @@ public sealed class SnowFootstepAudio : MonoBehaviour
 
     public void PreviewOriginal(int region, Vector3 buttonPosition)
     {
-        if (!isActiveAndEnabled || _voice == null || region < 0 || region >= 4) return;
+        if (!isActiveAndEnabled || region < 0 || region >= 4) return;
+        StopStep();
+        if (_workstation != null)
+        {
+            _workstation.PreviewAnswer(region, buttonPosition);
+            return;
+        }
+        if (_voice == null) return;
         AudioClip clip = PickClip(region);
         if (clip == null) return;
-        StopStep();
         _voice.transform.position = buttonPosition;
         _voice.clip = clip;
         _voice.pitch = 1f;
