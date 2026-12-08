@@ -1,0 +1,26 @@
+Seasonal Valley field recording credits
+
+Original recordings by Dr. Jacob Job, Colorado State University and the Natural Sounds and Night Skies Division, U.S. National Park Service, Rocky Mountain National Park.
+
+Canopy.wav combines excerpts from “Dawn Soundscape from Big Meadows” (June 8, 2016) and “Evening Soundscape from Moraine Park” (May 19, 2016). The park identifies birds, hummingbirds and western chorus frogs in the Moraine Park recording.
+
+Wind.wav is adapted from “Wind Soundscape from Gem Lake” (May 25, 2016). It provides the wind bed for the winter scene.
+
+Brook.wav is adapted from “Stream Soundscape from the Black Canyon Trail” (May 25, 2016).
+
+The Rocky Mountain National Park Sound Library identifies these recordings as public domain and requests credit to the National Park Service.
+https://www.nps.gov/romo/learn/photosmultimedia/soundlibrary.htm
+https://www.nps.gov/romo/learn/photosmultimedia/sounds-ambient-soundscapes.htm
+
+Adaptation for this project includes excerpt selection, filtering, gain adjustment and crossfades for continuous loops. The creek was mixed to mono for positional playback.
+
+EarthStep.wav and Leaves.wav are separate short excerpts adapted from “Crunching Leaves”, a trail footfall recording credited to NPS / Ashley Decker at Mammoth Cave National Park.
+https://www.nps.gov/maca/learn/photosmultimedia/audio-recordings.htm
+https://www.nps.gov/aboutus/disclaimer.htm
+No claim to original U.S. Government works.
+
+SnowStep.wav is adapted from “Walking on snow covered gravel”, original recording by Corsica_S. Iwan Gabovitch extracted the individual steps with permission to release them under CC0 1.0. The included excerpt uses step 07 and has been trimmed and level adjusted.
+https://opengameart.org/content/42-snow-and-gravel-footsteps
+https://creativecommons.org/publicdomain/zero/1.0/
+
+The bell and twig-snap effects are separate project assets.

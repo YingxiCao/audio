@@ -13,7 +13,7 @@ public sealed class PlayerSpawnPoint : MonoBehaviour
     private void Awake()
     {
         if (rig != null)
-            initialForward = Vector3.ProjectOnPlane(rig.forward, Vector3.up);
+            initialForward = Vector3.ProjectOnPlane(transform.forward, Vector3.up);
     }
 
     private IEnumerator Start()

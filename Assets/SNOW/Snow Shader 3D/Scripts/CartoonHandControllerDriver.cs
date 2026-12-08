@@ -1,53 +1,54 @@
 using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.XR;
+using UnityEngine.InputSystem.Controls;
+using UnityEngine.InputSystem.XR;
 
 /// <summary>
-/// Drive the CartoonHand_L and CartoonHand_R finger joints from XR trigger, grip, and thumb input.
-/// The hand animation runs without an Animator Controller or recorded clips.
-/// Attach this component to either hand root. Awake locates the finger joints under wrist/hand.
+/// Drives custom rigged hand finger joints directly from XR controller inputs (Trigger / Grip / Thumb),
+/// without requiring an Animator Controller or re-recording animation clips.
+/// Attach to the left/right hand root; auto-discovers wrist/hand/index/mid/ring/little/thumb bones on Awake.
 /// </summary>
 public class CartoonHandControllerDriver : MonoBehaviour
 {
     public enum HandSide { Left, Right }
 
-    [Header("Hand Selection")]
-    [Tooltip("With Auto Detect Side From Name enabled, the object name determines the hand side when it contains _L, _R, Left, or Right.")]
+    [Header("Hand Settings")]
+    [Tooltip("Auto-detected from GameObject name (_L / _R) when enabled.")]
     public HandSide handSide = HandSide.Left;
     public bool autoDetectSideFromName = true;
 
-    [Header("Finger Curl")]
-    [Tooltip("Local curl axis for the index, middle, ring, and little fingers. Reverse the axis if the fingers bend backward.")]
+    [Header("Curl Axes & Angles (Negate angle or axis to invert curl direction)")]
+    [Tooltip("Local rotation axis for index, middle, ring, and little fingers.")]
     public Vector3 fingerCurlAxis = new Vector3(1f, 0f, 0f);
-    [Tooltip("Maximum curl per finger joint in degrees. Use a negative value to reverse the bend.")]
+    [Tooltip("Maximum curl angle per joint in degrees.")]
     public float maxFingerCurlAngle = 70f;
 
-    [Tooltip("Local curl axis for the thumb.")]
+    [Tooltip("Local rotation axis for the thumb.")]
     public Vector3 thumbCurlAxis = new Vector3(0f, 1f, 0f);
-    [Tooltip("Maximum curl per thumb joint in degrees.")]
+    [Tooltip("Maximum curl angle per thumb joint in degrees.")]
     public float maxThumbCurlAngle = 45f;
 
-    [Tooltip("How quickly the fingers respond to changes in controller input.")]
+    [Tooltip("Smoothing speed for finger curl transitions.")]
     public float smoothSpeed = 20f;
 
-    [Header("Wrist Alignment")]
-    [Tooltip("Assign the XRHand_Wrist transform from OpenXRLeftHand or OpenXRRightHand to align the model with the tracked wrist.")]
+    [Header("Optional Wrist Alignment Target")]
+    [Tooltip("Optional target Transform to follow in LateUpdate (leave None when parented to ControllerVisuals).")]
     public Transform followWristTarget;
-    [Tooltip("The wrist bone in the CartoonHand model. If empty, the script looks for a child named wrist.")]
+    [Tooltip("Local wrist bone (auto-found by name 'wrist' if left empty).")]
     public Transform wristBone;
-    [Tooltip("Position offset in the tracked wrist's local space, in meters.")]
+    [Tooltip("Local position offset in meters when following wrist target.")]
     public Vector3 wristPositionOffset = Vector3.zero;
-    [Tooltip("Rotation offset in the tracked wrist's local space, in degrees. Adjust this if the model faces the wrong way.")]
+    [Tooltip("Local rotation offset in degrees when following wrist target.")]
     public Vector3 wristRotationOffset = Vector3.zero;
 
-    [Header("Finger Joints (empty arrays are populated in Awake)")]
+    [Header("Joint Chains (Auto-bound on Awake if empty)")]
     public Transform[] indexJoints;
     public Transform[] midJoints;
     public Transform[] ringJoints;
     public Transform[] littleJoints;
     public Transform[] thumbJoints;
 
-    [Header("Desktop Testing (use the sliders to pose the hand without a headset)")]
+    [Header("Editor Test Override")]
     public bool overrideWithTestValues = false;
     [Range(0f, 1f)] public float testTrigger = 0f;
     [Range(0f, 1f)] public float testGrip = 0f;
@@ -164,28 +165,31 @@ public class CartoonHandControllerDriver : MonoBehaviour
         }
     }
 
+    XRController cachedController;
+    AxisControl triggerAxis, gripAxis;
+    ButtonControl primaryTouch, secondaryTouch, stickTouch, primaryButton, secondaryButton;
+
     void ReadXRControllerInputs(out float trigger, out float grip, out float thumb)
     {
-        trigger = 0f;
-        grip = 0f;
-        thumb = 0f;
-
-        XRNode node = handSide == HandSide.Left ? XRNode.LeftHand : XRNode.RightHand;
-        InputDevice device = InputDevices.GetDeviceAtXRNode(node);
-        if (!device.isValid) return;
-
-        device.TryGetFeatureValue(CommonUsages.trigger, out trigger);
-        device.TryGetFeatureValue(CommonUsages.grip, out grip);
-
-        bool thumbDown = false;
-        if (device.TryGetFeatureValue(CommonUsages.primaryTouch, out bool pTouch) && pTouch) thumbDown = true;
-        if (device.TryGetFeatureValue(CommonUsages.secondaryTouch, out bool sTouch) && sTouch) thumbDown = true;
-        if (device.TryGetFeatureValue(CommonUsages.primary2DAxisTouch, out bool jTouch) && jTouch) thumbDown = true;
-        if (device.TryGetFeatureValue(CommonUsages.primaryButton, out bool pBtn) && pBtn) thumbDown = true;
-        if (device.TryGetFeatureValue(CommonUsages.secondaryButton, out bool sBtn) && sBtn) thumbDown = true;
-
-        thumb = thumbDown ? 1f : 0f;
+        var device = handSide == HandSide.Left ? XRController.leftHand : XRController.rightHand;
+        if (cachedController != device)
+        {
+            cachedController = device;
+            triggerAxis = device?.TryGetChildControl<AxisControl>("trigger");
+            gripAxis = device?.TryGetChildControl<AxisControl>("grip");
+            primaryTouch = device?.TryGetChildControl<ButtonControl>("primaryTouched");
+            secondaryTouch = device?.TryGetChildControl<ButtonControl>("secondaryTouched");
+            stickTouch = device?.TryGetChildControl<ButtonControl>("thumbstickTouched");
+            primaryButton = device?.TryGetChildControl<ButtonControl>("primaryButton");
+            secondaryButton = device?.TryGetChildControl<ButtonControl>("secondaryButton");
+        }
+        trigger = triggerAxis?.ReadValue() ?? 0f;
+        grip = gripAxis?.ReadValue() ?? 0f;
+        thumb = primaryTouch?.isPressed == true || secondaryTouch?.isPressed == true ||
+            stickTouch?.isPressed == true || primaryButton?.isPressed == true ||
+            secondaryButton?.isPressed == true ? 1f : 0f;
     }
+
 
     static void ApplyFingerCurl(Transform[] joints, Quaternion[] restRotations, Vector3 localAxis, float anglePerJoint)
     {
@@ -206,7 +210,7 @@ public class CartoonHandControllerDriver : MonoBehaviour
         if (root == null) return new Transform[0];
         var list = new List<Transform>(3);
         Transform cur = root;
-        // Collect up to three finger joints to skip the trailing _end node.
+        // Collect up to 3 phalanx joints (ignore distal tip/end leaf nodes)
         while (cur != null && list.Count < 3)
         {
             list.Add(cur);

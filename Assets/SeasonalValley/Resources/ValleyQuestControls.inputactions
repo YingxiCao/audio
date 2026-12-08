@@ -1,0 +1,507 @@
+{
+  "name": "ValleyQuestControls",
+  "maps": [
+    {
+      "name": "Valley",
+      "id": "1df9fd21-b636-5cc9-b3f4-34855fc825ad",
+      "actions": [
+        {
+          "name": "Head Position",
+          "type": "Value",
+          "id": "35314d53-5a54-519a-bd30-ff14373ffe31",
+          "expectedControlType": "Vector3",
+          "processors": "",
+          "interactions": "",
+          "initialStateCheck": true
+        },
+        {
+          "name": "Head Rotation",
+          "type": "Value",
+          "id": "96d02f35-95fb-5e10-81fd-c5989d7c5060",
+          "expectedControlType": "Quaternion",
+          "processors": "",
+          "interactions": "",
+          "initialStateCheck": true
+        },
+        {
+          "name": "Tracking State",
+          "type": "Value",
+          "id": "7ee5edfa-6ea9-5034-bd69-9303f98ef8d9",
+          "expectedControlType": "Integer",
+          "processors": "",
+          "interactions": "",
+          "initialStateCheck": true
+        },
+        {
+          "name": "Interact",
+          "type": "Button",
+          "id": "179673f5-1540-5b17-b4e0-fc3b1874f318",
+          "expectedControlType": "Button",
+          "processors": "",
+          "interactions": "",
+          "initialStateCheck": false
+        },
+        {
+          "name": "Ring",
+          "type": "Button",
+          "id": "5902f89e-f25e-5336-89f8-614ef6fdb0e3",
+          "expectedControlType": "Button",
+          "processors": "",
+          "interactions": "",
+          "initialStateCheck": false
+        },
+        {
+          "name": "Move",
+          "type": "Value",
+          "id": "006d8507-d5b4-5a05-bd6a-e6ccd72893cc",
+          "expectedControlType": "Vector2",
+          "processors": "",
+          "interactions": "",
+          "initialStateCheck": true
+        },
+        {
+          "name": "Turn",
+          "type": "Value",
+          "id": "efbe0342-d67e-5239-af6a-57431bb133d6",
+          "expectedControlType": "Vector2",
+          "processors": "",
+          "interactions": "",
+          "initialStateCheck": true
+        },
+        {
+          "name": "Speed Boost",
+          "type": "Button",
+          "id": "fe0b31dd-95da-5717-8018-dd8910b992ca",
+          "expectedControlType": "Button",
+          "processors": "",
+          "interactions": "",
+          "initialStateCheck": false
+        },
+        {
+          "name": "Left Hand Pose",
+          "type": "Value",
+          "id": "e357668e-f32c-5a20-9aaf-8f4b43bd26a8",
+          "expectedControlType": "Pose",
+          "processors": "",
+          "interactions": "",
+          "initialStateCheck": true
+        },
+        {
+          "name": "Right Hand Pose",
+          "type": "Value",
+          "id": "5785fb12-0422-5e58-a940-415afd8b8d6a",
+          "expectedControlType": "Pose",
+          "processors": "",
+          "interactions": "",
+          "initialStateCheck": true
+        },
+        {
+          "name": "Left Grip",
+          "type": "Value",
+          "id": "8e1c2968-7474-58ac-8cd8-b04ed0a07e33",
+          "expectedControlType": "Axis",
+          "processors": "",
+          "interactions": "",
+          "initialStateCheck": true
+        },
+        {
+          "name": "Right Grip",
+          "type": "Value",
+          "id": "24251fae-8d50-5814-af96-fe43594107cf",
+          "expectedControlType": "Axis",
+          "processors": "",
+          "interactions": "",
+          "initialStateCheck": true
+        }
+      ],
+      "bindings": [
+        {
+          "name": "",
+          "id": "ab8be6b6-9588-5d61-b8f6-d7c8ee67803e",
+          "path": "<XRHMD>/centerEyePosition",
+          "interactions": "",
+          "processors": "",
+          "groups": "",
+          "action": "Head Position",
+          "isComposite": false,
+          "isPartOfComposite": false
+        },
+        {
+          "name": "",
+          "id": "3d99eb49-b3a6-5e22-bc22-3b22f72ef92d",
+          "path": "<XRHMD>/centerEyeRotation",
+          "interactions": "",
+          "processors": "",
+          "groups": "",
+          "action": "Head Rotation",
+          "isComposite": false,
+          "isPartOfComposite": false
+        },
+        {
+          "name": "",
+          "id": "d35e0c79-fe4d-55b7-9a11-b7cd8e5cbe25",
+          "path": "<XRHMD>/trackingState",
+          "interactions": "",
+          "processors": "",
+          "groups": "",
+          "action": "Tracking State",
+          "isComposite": false,
+          "isPartOfComposite": false
+        },
+        {
+          "name": "",
+          "id": "b5ca73d2-513b-5de8-ab80-610cece1c663",
+          "path": "<XRController>/trigger",
+          "interactions": "",
+          "processors": "",
+          "groups": "",
+          "action": "Interact",
+          "isComposite": false,
+          "isPartOfComposite": false
+        },
+        {
+          "name": "",
+          "id": "f69323ec-eae0-53a3-9170-08fd4c6a0418",
+          "path": "<XRController>{RightHand}/secondaryButton",
+          "interactions": "",
+          "processors": "",
+          "groups": "",
+          "action": "Ring",
+          "isComposite": false,
+          "isPartOfComposite": false
+        },
+        {
+          "name": "",
+          "id": "c2e9caef-b9f4-5714-bc6b-4e6d2e6b7e70",
+          "path": "<XRController>{LeftHand}/primary2DAxis",
+          "interactions": "",
+          "processors": "",
+          "groups": "",
+          "action": "Move",
+          "isComposite": false,
+          "isPartOfComposite": false
+        },
+        {
+          "name": "",
+          "id": "1bf5d390-cb75-50ea-ab4c-9e74d1af2b39",
+          "path": "<XRController>{RightHand}/primary2DAxis",
+          "interactions": "",
+          "processors": "",
+          "groups": "",
+          "action": "Turn",
+          "isComposite": false,
+          "isPartOfComposite": false
+        },
+        {
+          "name": "",
+          "id": "18db7b68-c7b3-541d-8ba8-9cff0c5fd66e",
+          "path": "<XRController>{LeftHand}/primary2DAxisClick",
+          "interactions": "",
+          "processors": "",
+          "groups": "",
+          "action": "Speed Boost",
+          "isComposite": false,
+          "isPartOfComposite": false
+        },
+        {
+          "name": "",
+          "id": "a1d11fab-c967-54d8-a82c-57c20b9bac2e",
+          "path": "<XRController>{LeftHand}/thumbstickClicked",
+          "interactions": "",
+          "processors": "",
+          "groups": "",
+          "action": "Speed Boost",
+          "isComposite": false,
+          "isPartOfComposite": false
+        },
+        {
+          "name": "",
+          "id": "754a4040-e3d8-5a24-bc42-e7273a1218e2",
+          "path": "<XRController>{LeftHand}/devicePose",
+          "interactions": "",
+          "processors": "",
+          "groups": "",
+          "action": "Left Hand Pose",
+          "isComposite": false,
+          "isPartOfComposite": false
+        },
+        {
+          "name": "",
+          "id": "0b56524e-dc8c-5788-b2a3-1eb31a3f0d3e",
+          "path": "<XRController>{RightHand}/devicePose",
+          "interactions": "",
+          "processors": "",
+          "groups": "",
+          "action": "Right Hand Pose",
+          "isComposite": false,
+          "isPartOfComposite": false
+        },
+        {
+          "name": "",
+          "id": "06970e37-1218-5337-bf41-50df8c69f423",
+          "path": "<XRController>{LeftHand}/trigger",
+          "interactions": "",
+          "processors": "",
+          "groups": "",
+          "action": "Left Grip",
+          "isComposite": false,
+          "isPartOfComposite": false
+        },
+        {
+          "name": "",
+          "id": "54376d0a-0beb-5a6a-a045-dd1c0725ca61",
+          "path": "<XRController>{RightHand}/trigger",
+          "interactions": "",
+          "processors": "",
+          "groups": "",
+          "action": "Right Grip",
+          "isComposite": false,
+          "isPartOfComposite": false
+        },
+        {
+          "name": "",
+          "id": "5a8faa98-8e97-471f-b7df-8e25ebaa30af",
+          "path": "<QuestTouchPlusController>{LeftHand}/trigger",
+          "interactions": "",
+          "processors": "",
+          "groups": "",
+          "action": "Interact",
+          "isComposite": false,
+          "isPartOfComposite": false
+        },
+        {
+          "name": "",
+          "id": "b1ae0113-8562-4b05-acfc-b18d9f59205d",
+          "path": "<QuestTouchPlusController>{RightHand}/trigger",
+          "interactions": "",
+          "processors": "",
+          "groups": "",
+          "action": "Interact",
+          "isComposite": false,
+          "isPartOfComposite": false
+        },
+        {
+          "name": "",
+          "id": "224bd04d-5d5b-4f1d-9ef2-96069854fdee",
+          "path": "<QuestTouchPlusController>{RightHand}/primaryButton",
+          "interactions": "",
+          "processors": "",
+          "groups": "",
+          "action": "Interact",
+          "isComposite": false,
+          "isPartOfComposite": false
+        },
+        {
+          "name": "",
+          "id": "2b7f9fb5-20c0-4f5c-ba4e-f9a4d2f98e96",
+          "path": "<OculusTouchController>{LeftHand}/trigger",
+          "interactions": "",
+          "processors": "",
+          "groups": "",
+          "action": "Interact",
+          "isComposite": false,
+          "isPartOfComposite": false
+        },
+        {
+          "name": "",
+          "id": "bce9a48c-0a38-4304-a8a6-3b800cfd4db1",
+          "path": "<OculusTouchController>{RightHand}/trigger",
+          "interactions": "",
+          "processors": "",
+          "groups": "",
+          "action": "Interact",
+          "isComposite": false,
+          "isPartOfComposite": false
+        },
+        {
+          "name": "",
+          "id": "78ca7ec1-37f2-44b0-865b-44171d41c40e",
+          "path": "<OculusTouchController>{RightHand}/primaryButton",
+          "interactions": "",
+          "processors": "",
+          "groups": "",
+          "action": "Interact",
+          "isComposite": false,
+          "isPartOfComposite": false
+        },
+        {
+          "name": "",
+          "id": "11c68779-4fe4-4461-982e-c4a8a3412715",
+          "path": "<QuestTouchPlusController>{RightHand}/secondaryButton",
+          "interactions": "",
+          "processors": "",
+          "groups": "",
+          "action": "Ring",
+          "isComposite": false,
+          "isPartOfComposite": false
+        },
+        {
+          "name": "",
+          "id": "7e04f40c-6c33-4e64-84d1-f00ba8733cb7",
+          "path": "<OculusTouchController>{RightHand}/secondaryButton",
+          "interactions": "",
+          "processors": "",
+          "groups": "",
+          "action": "Ring",
+          "isComposite": false,
+          "isPartOfComposite": false
+        },
+        {
+          "name": "",
+          "id": "0eb3acbc-7a54-4991-920d-b817125de025",
+          "path": "<QuestTouchPlusController>{LeftHand}/thumbstick",
+          "interactions": "",
+          "processors": "",
+          "groups": "",
+          "action": "Move",
+          "isComposite": false,
+          "isPartOfComposite": false
+        },
+        {
+          "name": "",
+          "id": "ca985120-9a37-43f5-bdfc-70d9e1bed156",
+          "path": "<OculusTouchController>{LeftHand}/thumbstick",
+          "interactions": "",
+          "processors": "",
+          "groups": "",
+          "action": "Move",
+          "isComposite": false,
+          "isPartOfComposite": false
+        },
+        {
+          "name": "",
+          "id": "dd46bcc3-f86e-4508-86cc-6efa79ff2592",
+          "path": "<QuestTouchPlusController>{RightHand}/thumbstick",
+          "interactions": "",
+          "processors": "",
+          "groups": "",
+          "action": "Turn",
+          "isComposite": false,
+          "isPartOfComposite": false
+        },
+        {
+          "name": "",
+          "id": "b5ee95cd-f68d-430e-85bf-4d1fb5ec2fea",
+          "path": "<OculusTouchController>{RightHand}/thumbstick",
+          "interactions": "",
+          "processors": "",
+          "groups": "",
+          "action": "Turn",
+          "isComposite": false,
+          "isPartOfComposite": false
+        },
+        {
+          "name": "",
+          "id": "4c386428-e201-4916-9e95-38928af92cef",
+          "path": "<QuestTouchPlusController>{LeftHand}/thumbstickClicked",
+          "interactions": "",
+          "processors": "",
+          "groups": "",
+          "action": "Speed Boost",
+          "isComposite": false,
+          "isPartOfComposite": false
+        },
+        {
+          "name": "",
+          "id": "9a532e6b-5879-49e2-9674-7d532c814caa",
+          "path": "<OculusTouchController>{LeftHand}/thumbstickClicked",
+          "interactions": "",
+          "processors": "",
+          "groups": "",
+          "action": "Speed Boost",
+          "isComposite": false,
+          "isPartOfComposite": false
+        },
+        {
+          "name": "",
+          "id": "8537725a-f376-437c-8e9f-5089f4a7566b",
+          "path": "<QuestTouchPlusController>{LeftHand}/devicePose",
+          "interactions": "",
+          "processors": "",
+          "groups": "",
+          "action": "Left Hand Pose",
+          "isComposite": false,
+          "isPartOfComposite": false
+        },
+        {
+          "name": "",
+          "id": "169670eb-f08e-450b-ba33-3d0713e726c1",
+          "path": "<OculusTouchController>{LeftHand}/devicePose",
+          "interactions": "",
+          "processors": "",
+          "groups": "",
+          "action": "Left Hand Pose",
+          "isComposite": false,
+          "isPartOfComposite": false
+        },
+        {
+          "name": "",
+          "id": "7a45760f-65b7-4a0f-b7e3-3b42ad4a23f3",
+          "path": "<QuestTouchPlusController>{RightHand}/devicePose",
+          "interactions": "",
+          "processors": "",
+          "groups": "",
+          "action": "Right Hand Pose",
+          "isComposite": false,
+          "isPartOfComposite": false
+        },
+        {
+          "name": "",
+          "id": "b0cbfa75-b160-4af3-bf8a-bb711951e158",
+          "path": "<OculusTouchController>{RightHand}/devicePose",
+          "interactions": "",
+          "processors": "",
+          "groups": "",
+          "action": "Right Hand Pose",
+          "isComposite": false,
+          "isPartOfComposite": false
+        },
+        {
+          "name": "",
+          "id": "4dafe57c-acb1-4aec-b5a5-f8b892a40bee",
+          "path": "<QuestTouchPlusController>{LeftHand}/trigger",
+          "interactions": "",
+          "processors": "",
+          "groups": "",
+          "action": "Left Grip",
+          "isComposite": false,
+          "isPartOfComposite": false
+        },
+        {
+          "name": "",
+          "id": "ec8baf4f-b2ab-436f-baba-50e475eda9dc",
+          "path": "<OculusTouchController>{LeftHand}/trigger",
+          "interactions": "",
+          "processors": "",
+          "groups": "",
+          "action": "Left Grip",
+          "isComposite": false,
+          "isPartOfComposite": false
+        },
+        {
+          "name": "",
+          "id": "63ce922d-fb19-48c5-aad8-be9611a378ab",
+          "path": "<QuestTouchPlusController>{RightHand}/trigger",
+          "interactions": "",
+          "processors": "",
+          "groups": "",
+          "action": "Right Grip",
+          "isComposite": false,
+          "isPartOfComposite": false
+        },
+        {
+          "name": "",
+          "id": "eb668f8e-c473-41c1-9d0f-08cfcef62dea",
+          "path": "<OculusTouchController>{RightHand}/trigger",
+          "interactions": "",
+          "processors": "",
+          "groups": "",
+          "action": "Right Grip",
+          "isComposite": false,
+          "isPartOfComposite": false
+        }
+      ]
+    }
+  ],
+  "controlSchemes": []
+}

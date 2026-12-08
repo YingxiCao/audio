@@ -1,0 +1,31 @@
+Water.wav
+Water splash, nilbul, 2017. Outdoor field recording of a rock thrown into water.
+https://freesound.org/people/nilbul/sounds/404829/
+
+Ice.wav
+Stone on frozen lake, hellonyou, 2018. Field recording of stones striking a frozen lake.
+https://freesound.org/people/hellonyou/sounds/426852/
+
+Both contributors dedicated their recordings to the public domain under CC0 1.0.
+https://creativecommons.org/publicdomain/zero/1.0/
+
+Game adaptations use short excerpts from the Freesound HQ previews, mixed to mono for positional playback. Edits include gain matching and short fades at the cut points.
+
+Hi.wav, SummerEcho.wav, SummerFarEcho.wav, WinterEcho.wav and WinterFarEcho.wav
+Source: "man saying hi" by florianreichelt, 2018. A human voice recorded with a Zoom H4n Pro.
+https://freesound.org/people/florianreichelt/sounds/447391/
+License: CC0 1.0
+https://creativecommons.org/publicdomain/zero/1.0/
+Hi.wav uses 2.458 to 2.990 seconds of the HQ preview, trimmed, mixed to mono, rumble-filtered and gain adjusted. All four modeled reflections use this same utterance. Each wall has a separate mono track for positional playback. The left wall supplies the first return, and the opposite wall answers from the right. In the summer scene four progressively softer returns cross the rocky gorge. In the snow-covered winter scene the two main returns and a softer late return are spaced farther apart, and high frequencies decay more quickly. Unity supplies each wall's initial travel time.
+
+BootSplash.wav
+Source: "Splashing Footsteps Shallow Water" by ChristopherJngs, 2026.
+https://freesound.org/people/ChristopherJngs/sounds/861369/
+License: CC0 1.0, https://creativecommons.org/publicdomain/zero/1.0/
+One footfall from a field recording of a person wading through an outdoor puddle. The excerpt uses 3.526 to 3.940 seconds of the Freesound HQ preview. Edits include low rumble removal, gain adjustment and short fades.
+
+BootIce.wav
+Source: "Walking snow and ice January 6 2025" by kvgarlic, 2025.
+https://freesound.org/people/kvgarlic/sounds/784346/
+License: CC0 1.0, https://creativecommons.org/publicdomain/zero/1.0/
+One heavy winter boot coming down on an ice layer in Ava, Illinois. The recordist used an Audio Technica AT 8010 microphone and Marantz PMD-661 recorder outdoors. The excerpt uses 3.077 to 3.555 seconds of the Freesound HQ preview. Edits include low rumble removal, gentle peak control, gain adjustment and short fades.

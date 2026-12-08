@@ -87,43 +87,6 @@ public class SnowSoundSynthesizer : MonoBehaviour
     //  DSP State (audio thread only)
     // ════════════════════════════════════════════════════════
 
-    private sealed class BiquadFilter
-    {
-        private double b0, b1, b2, a1, a2;
-        private double state1, state2;
-
-        public void SetLowpass(float cutoff, float rate) => Configure(cutoff, rate, false);
-        public void SetHighpass(float cutoff, float rate) => Configure(cutoff, rate, true);
-
-        private void Configure(float cutoff, float rate, bool highpass)
-        {
-            // Second-order Butterworth response. Keep cutoff below Nyquist.
-            double frequency = System.Math.Min(0.499, System.Math.Max(0.000001, cutoff / System.Math.Max(1.0, rate)));
-            double angle = 2.0 * System.Math.PI * frequency;
-            double cosine = System.Math.Cos(angle);
-            double alpha = System.Math.Sin(angle) / System.Math.Sqrt(2.0);
-            double scale = 1.0 / (1.0 + alpha);
-            b0 = 0.5 * (highpass ? 1.0 + cosine : 1.0 - cosine) * scale;
-            b1 = (highpass ? -2.0 : 2.0) * b0;
-            b2 = b0;
-            a1 = -2.0 * cosine * scale;
-            a2 = (1.0 - alpha) * scale;
-        }
-
-        public float Process(float input)
-        {
-            double output = b0 * input + state1;
-            state1 = b1 * input - a1 * output + state2;
-            state2 = b2 * input - a2 * output;
-            return (float)output;
-        }
-
-        public void Reset()
-        {
-            state1 = state2 = 0.0;
-        }
-    }
-
     private BiquadFilter frictionLpFilter = new BiquadFilter();
     private BiquadFilter fluffHpFilter    = new BiquadFilter();
     private BiquadFilter fluffLpFilter    = new BiquadFilter();
@@ -175,7 +138,7 @@ public class SnowSoundSynthesizer : MonoBehaviour
     void Update()
     {
 #if ENABLE_LEGACY_INPUT_MANAGER
-        if (!FootstepDriven && Input.GetKeyDown(KeyCode.Space)) TriggerFootstep();
+        if (Input.GetKeyDown(KeyCode.Space)) TriggerFootstep();
 #endif
     }
 
@@ -189,12 +152,7 @@ public class SnowSoundSynthesizer : MonoBehaviour
     public void SetCrystalSize(float v)  { crystalSize  = v; needsParamUpdate = true; }
     public void SetCompaction(float v)   { compaction   = v; needsParamUpdate = true; }
 
-    public bool FootstepDriven { get; set; }
-    private int stepCommand;
-    public void TriggerFootstep() => System.Threading.Interlocked.Exchange(ref stepCommand, 1);
-    public void StopFootstep() => System.Threading.Interlocked.Exchange(ref stepCommand, -1);
-
-    private void BeginStep()
+    public void TriggerFootstep()
     {
         frictionLpFilter.Reset();
         fluffHpFilter.Reset();
@@ -297,9 +255,6 @@ public class SnowSoundSynthesizer : MonoBehaviour
 
     void OnAudioFilterRead(float[] data, int channels)
     {
-        int command = System.Threading.Interlocked.Exchange(ref stepCommand, 0);
-        if (command < 0) stepTime = 9999f;
-        if (command > 0) BeginStep();
         if (needsParamUpdate)
         {
             RecalculateAudioParameters();

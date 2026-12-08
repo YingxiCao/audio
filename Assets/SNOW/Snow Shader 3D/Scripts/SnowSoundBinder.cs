@@ -98,7 +98,6 @@ public class SnowSoundBinder : MonoBehaviour
         if (region == selected || region < 0 || region >= profiles.Length || console == null) return;
         if (selected < 0)
         {
-            _synth.FootstepDriven = true;
             foreach (var lever in console.levers)
                 if (lever != null) lever.UserAdjusted += AdjustProfile;
         }
@@ -133,7 +132,10 @@ public class SnowSoundBinder : MonoBehaviour
         {
             _levelUpPlayed = true;
             if (levelUpClip != null && _src != null)
+            {
+                _src.volume = volume;
                 _src.PlayOneShot(levelUpClip);
+            }
         }
         DisplayScore(match);
     }
@@ -168,7 +170,7 @@ public class SnowSoundBinder : MonoBehaviour
 
     public void StopGroundStep()
     {
-        if (selected >= 0 && _synth != null) _synth.StopFootstep();
+        if (selected >= 0 && _src != null) _src.volume = 0f;
     }
 
     public void PreviewAnswer(int region, Vector3 buttonPosition)
@@ -196,7 +198,7 @@ public class SnowSoundBinder : MonoBehaviour
             StopCoroutine(_previewRoutine);
             _previewRoutine = null;
         }
-        if (_previewSynth != null) _previewSynth.StopFootstep();
+        if (_previewSrc != null) _previewSrc.volume = 0f;
     }
 
     void EnsurePreviewSynth()
@@ -220,7 +222,6 @@ public class SnowSoundBinder : MonoBehaviour
 
         _previewSynth = previewObj.AddComponent<SnowSoundSynthesizer>();
         previewObj.SetActive(true);
-        _previewSynth.FootstepDriven = true;
         SyncPreviewMix();
     }
 

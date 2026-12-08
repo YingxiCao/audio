@@ -1,0 +1,34 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: Winter sky
+  m_Shader: {fileID: 4800000, guid: 7ab8405e3df50ee4c9e22a6157159e3a, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs: []
+    m_Ints: []
+    m_Floats: []
+    m_Colors:
+    - _Horizon: {r: 0.87, g: 0.81, b: 0.82, a: 1}
+    - _Sun: {r: 1, g: 0.91, b: 0.73, a: 1}
+    - _SunDir: {r: 0.7501074, g: 0.37460658, b: -0.54498506, a: 0}
+    - _Zenith: {r: 0.38, g: 0.6, b: 0.75, a: 1}
+  m_BuildTextureStacks: []
+  m_AllowLocking: 1

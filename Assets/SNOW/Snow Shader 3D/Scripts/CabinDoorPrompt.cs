@@ -1,5 +1,6 @@
 using TMPro;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 [RequireComponent(typeof(BoxCollider))]
 public sealed class CabinDoorPrompt : MonoBehaviour
@@ -8,6 +9,7 @@ public sealed class CabinDoorPrompt : MonoBehaviour
     [SerializeField] private TextMeshPro prompt;
     [SerializeField] private Transform outsideLanding;
     [SerializeField] private CabinWallMovement movement;
+    [SerializeField] private string targetSceneName = "exhibit2sum_Guided";
     private BoxCollider doorway;
     private bool dismissed;
     private bool leaveRequested;
@@ -25,7 +27,10 @@ public sealed class CabinDoorPrompt : MonoBehaviour
         if (leaveRequested)
         {
             leaveRequested = false;
-            movement.TeleportTo(outsideLanding.position);
+            if (!string.IsNullOrEmpty(targetSceneName))
+                SceneManager.LoadScene(targetSceneName);
+            else if (movement && outsideLanding)
+                movement.TeleportTo(outsideLanding.position);
         }
         if (!inside) dismissed = false;
         bool visible = inside && !dismissed;

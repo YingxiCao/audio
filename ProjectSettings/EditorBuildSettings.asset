@@ -11,9 +11,18 @@ EditorBuildSettings:
   - enabled: 0
     path: Assets/Scenes/SampleScene.unity
     guid: 99c9720ab356a0642a771bea13969a05
+  - enabled: 1
+    path: Assets/SNOW/Snow Shader 3D/Scene/exhibit2sum_Guided.unity
+    guid: 46c1d60a2f8d31044989418fad127e05
+  - enabled: 1
+    path: Assets/SNOW/Snow Shader 3D/Scene/exhibit2win_Guided.unity
+    guid: 2563fd539f173a5489695cba17efd584
+  - enabled: 1
+    path: Assets/SNOW/Snow Shader 3D/Scene/Part3_SnowballTest.unity
+    guid: aa46aabe0e696c34aa2a99a78e584b5f
   m_configObjects:
-    UnityEditor.XR.ARCore.ARCoreSettings: {fileID: 11400000, guid: bfc6dcbe88e64d64e92c48bb790cc6b4, type: 2}
+    UnityEditor.XR.ARCore.ARCoreSettings: {fileID: 11400000, guid: 07752afe5e4ece146b2b56439feaf4fc, type: 2}
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}
-    com.unity.xr.arfoundation.simulation_settings: {fileID: 11400000, guid: 7b09cc06857e21146ad035e7bd76a7d9, type: 2}
-    com.unity.xr.management.loader_settings: {fileID: 11400000, guid: 35236411d6906474d92cfb33f86fb210, type: 2}
+    com.unity.xr.arfoundation.simulation_settings: {fileID: 11400000, guid: 18760854f2815a94db9bf183a59db945, type: 2}
+    com.unity.xr.management.loader_settings: {fileID: 11400000, guid: a5f1f30daad501449ae30cbb6fddec87, type: 2}
     com.unity.xr.openxr.settings4: {fileID: 11400000, guid: e8e22191a49c32941b0ade2f439f8b5a, type: 2}
