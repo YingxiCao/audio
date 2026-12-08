@@ -1,8 +1,11 @@
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.XR;
+using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
+using UnityEngine.UI;
 using UnityEngine.XR;
 #if USE_INPUT_SYSTEM_POSE_CONTROL
 using ControllerPose = UnityEngine.InputSystem.XR.PoseState;
@@ -17,11 +20,19 @@ internal sealed class ValleyQuestTracking
     readonly Camera eyes;
     readonly Transform space;
     readonly Transform leftGlove, rightGlove;
+    readonly LineRenderer leftRay, rightRay;
+    readonly Material rayMaterial;
+    const float MaxRayDistance = 10f;
     readonly TrackedPoseDriver poseDriver;
     readonly InputActionAsset controls;
     readonly InputAction use, ring, move, turn, headPosition, headRotation, trackingState;
     readonly InputAction speedBoost, leftHandPose, rightHandPose, leftGrip, rightGrip;
+    readonly InputAction leftTrigger, rightTrigger;
+    readonly InputAction leftAimPos, leftAimRot, rightAimPos, rightAimRot;
     readonly InputActionReference positionRef, rotationRef, stateRef;
+    readonly RaycastHit[] rayHits = new RaycastHit[16];
+    GameObject leftHovered, rightHovered, leftPressed, rightPressed;
+    PointerEventData leftPointer, rightPointer;
     readonly List<XRInputSubsystem> subsystems = new List<XRInputSubsystem>();
     readonly Vector3 desktopEyePosition, desktopCenter;
     readonly float desktopHeight;
@@ -42,6 +53,9 @@ internal sealed class ValleyQuestTracking
         eyes.transform.SetParent(space, false);
         leftGlove = CreateGlove(leftGlovePrefab);
         rightGlove = CreateGlove(rightGlovePrefab);
+        rayMaterial = CreateRayMaterial();
+        leftRay = CreateHandRay(leftGlove);
+        rightRay = CreateHandRay(rightGlove);
         var asset = Resources.Load<InputActionAsset>("ValleyQuestControls");
         if (!asset) throw new System.InvalidOperationException("ValleyQuestControls input asset is missing.");
         controls = Object.Instantiate(asset);
@@ -68,6 +82,19 @@ internal sealed class ValleyQuestTracking
         poseDriver.trackingStateInput = new InputActionProperty(stateRef);
         poseDriver.updateType = TrackedPoseDriver.UpdateType.UpdateAndBeforeRender;
         map.Enable();
+
+        leftTrigger = new InputAction("Left Trigger", InputActionType.Button, "<XRController>{LeftHand}/trigger");
+        rightTrigger = new InputAction("Right Trigger", InputActionType.Button, "<XRController>{RightHand}/trigger");
+        leftAimPos = new InputAction("Left Aim Pos", InputActionType.Value, "<XRController>{LeftHand}/pointerPosition");
+        leftAimRot = new InputAction("Left Aim Rot", InputActionType.Value, "<XRController>{LeftHand}/pointerRotation");
+        rightAimPos = new InputAction("Right Aim Pos", InputActionType.Value, "<XRController>{RightHand}/pointerPosition");
+        rightAimRot = new InputAction("Right Aim Rot", InputActionType.Value, "<XRController>{RightHand}/pointerRotation");
+        leftTrigger.Enable();
+        rightTrigger.Enable();
+        leftAimPos.Enable();
+        leftAimRot.Enable();
+        rightAimPos.Enable();
+        rightAimRot.Enable();
     }
 
     public bool InteractPressed => use.WasPressedThisFrame();
@@ -82,22 +109,192 @@ internal sealed class ValleyQuestTracking
         return glove.transform;
     }
 
-    public void RefreshGloves()
+    static Material CreateRayMaterial()
     {
-        RefreshGlove(leftGlove, false);
-        RefreshGlove(rightGlove, true);
+        var shader = Shader.Find("Sprites/Default");
+        if (!shader) shader = Shader.Find("Universal Render Pipeline/Unlit");
+        return shader ? new Material(shader) : null;
     }
 
-    void RefreshGlove(Transform glove, bool rightHand)
+    LineRenderer CreateHandRay(Transform glove)
+    {
+        if (!glove) return null;
+        var rayObj = new GameObject("Hand Ray");
+        rayObj.transform.SetParent(glove, false);
+        var line = rayObj.AddComponent<LineRenderer>();
+        line.useWorldSpace = true;
+        line.positionCount = 2;
+        line.startWidth = 0.008f;
+        line.endWidth = 0.002f;
+        line.numCapVertices = 4;
+        line.shadowCastingMode = ShadowCastingMode.Off;
+        line.receiveShadows = false;
+        if (rayMaterial) line.sharedMaterial = rayMaterial;
+        var gradient = new Gradient();
+        gradient.SetKeys(
+            new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(new Color(0.75f, 0.92f, 1f), 1f) },
+            new[] { new GradientAlphaKey(0.85f, 0f), new GradientAlphaKey(0.15f, 1f) }
+        );
+        line.colorGradient = gradient;
+        return line;
+    }
+
+    public void RefreshGloves(bool processUI = true)
+    {
+        RefreshGlove(leftGlove, leftRay, false, processUI, leftTrigger, leftAimPos, leftAimRot, ref leftHovered, ref leftPressed, ref leftPointer);
+        RefreshGlove(rightGlove, rightRay, true, processUI, rightTrigger, rightAimPos, rightAimRot, ref rightHovered, ref rightPressed, ref rightPointer);
+    }
+
+    void RefreshGlove(Transform glove, LineRenderer ray, bool rightHand, bool processUI,
+        InputAction triggerAction, InputAction aimPosAction, InputAction aimRotAction,
+        ref GameObject hovered, ref GameObject pressed, ref PointerEventData pointer)
     {
         if (!glove) return;
         bool tracked = TryGetHand(rightHand, out var pose, out _);
-        if (tracked) glove.SetPositionAndRotation(pose.position, pose.rotation);
+        if (tracked)
+        {
+            glove.SetPositionAndRotation(pose.position, pose.rotation);
+            if (ray)
+            {
+                Vector3 origin = pose.position;
+                Vector3 direction = pose.rotation * Vector3.forward;
+                if (aimPosAction != null && aimRotAction != null && aimRotAction.activeControl != null)
+                {
+                    Quaternion localAimRot = aimRotAction.ReadValue<Quaternion>();
+                    if (localAimRot.x != 0f || localAimRot.y != 0f || localAimRot.z != 0f || localAimRot.w != 0f)
+                    {
+                        origin = space.TransformPoint(aimPosAction.ReadValue<Vector3>());
+                        direction = (space.rotation * localAimRot) * Vector3.forward;
+                    }
+                }
+                float bestDist = MaxRayDistance;
+
+                int hitCount = Physics.RaycastNonAlloc(origin, direction, rayHits, MaxRayDistance, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+                for (int i = 0; i < hitCount; i++)
+                {
+                    var col = rayHits[i].collider;
+                    if (!col || col == body || col.GetComponentInParent<Canvas>() != null) continue;
+                    if (rayHits[i].distance < bestDist) bestDist = rayHits[i].distance;
+                }
+
+                GameObject uiTarget = RaycastWorldCanvases(origin, direction, ref bestDist);
+                ray.SetPosition(0, origin);
+                ray.SetPosition(1, origin + direction * bestDist);
+
+                if (processUI)
+                    UpdateUIInteraction(uiTarget, triggerAction, ref hovered, ref pressed, ref pointer);
+            }
+        }
+        else if (processUI)
+        {
+            ClearUIInteraction(ref hovered, ref pressed, ref pointer);
+        }
         if (glove.gameObject.activeSelf != tracked) glove.gameObject.SetActive(tracked);
+    }
+
+    static GameObject RaycastWorldCanvases(Vector3 origin, Vector3 direction, ref float bestDist)
+    {
+        var ray = new Ray(origin, direction);
+        var canvases = Object.FindObjectsByType<Canvas>(FindObjectsSortMode.None);
+        GameObject bestTarget = null;
+
+        for (int c = 0; c < canvases.Length; c++)
+        {
+            var canvas = canvases[c];
+            if (!canvas || !canvas.isActiveAndEnabled || canvas.renderMode != RenderMode.WorldSpace) continue;
+
+            var group = canvas.GetComponent<CanvasGroup>();
+            if (group && !group.blocksRaycasts) continue;
+
+            var plane = new Plane(canvas.transform.forward, canvas.transform.position);
+            if (!plane.Raycast(ray, out float enter) || enter <= 0f || enter >= bestDist) continue;
+
+            Vector3 worldPoint = ray.GetPoint(enter);
+            var canvasRect = canvas.transform as RectTransform;
+            if (canvasRect)
+            {
+                Vector3 localCanvasPt = canvasRect.InverseTransformPoint(worldPoint);
+                if (!canvasRect.rect.Contains(localCanvasPt)) continue;
+            }
+
+            bestDist = enter;
+            var graphics = canvas.GetComponentsInChildren<Graphic>(false);
+            int bestDepth = int.MinValue;
+            Graphic bestGraphic = null;
+
+            for (int g = 0; g < graphics.Length; g++)
+            {
+                var graphic = graphics[g];
+                if (!graphic || !graphic.raycastTarget || !graphic.isActiveAndEnabled) continue;
+                Vector3 localPt = graphic.rectTransform.InverseTransformPoint(worldPoint);
+                if (!graphic.rectTransform.rect.Contains(localPt)) continue;
+                if (graphic.depth >= bestDepth)
+                {
+                    bestDepth = graphic.depth;
+                    bestGraphic = graphic;
+                }
+            }
+
+            if (bestGraphic)
+            {
+                bestTarget = ExecuteEvents.GetEventHandler<IPointerClickHandler>(bestGraphic.gameObject);
+                if (!bestTarget) bestTarget = ExecuteEvents.GetEventHandler<IPointerEnterHandler>(bestGraphic.gameObject);
+                if (!bestTarget) bestTarget = bestGraphic.gameObject;
+            }
+        }
+
+        return bestTarget;
+    }
+
+    void UpdateUIInteraction(GameObject uiTarget, InputAction triggerAction,
+        ref GameObject hovered, ref GameObject pressed, ref PointerEventData pointer)
+    {
+        var eventSystem = EventSystem.current;
+        if (!eventSystem)
+        {
+            var esObj = new GameObject("EventSystem");
+            esObj.transform.SetParent(space, false);
+            eventSystem = esObj.AddComponent<EventSystem>();
+        }
+        if (pointer == null) pointer = new PointerEventData(eventSystem);
+
+        if (hovered != uiTarget)
+        {
+            if (hovered) ExecuteEvents.Execute(hovered, pointer, ExecuteEvents.pointerExitHandler);
+            hovered = uiTarget;
+            if (hovered) ExecuteEvents.Execute(hovered, pointer, ExecuteEvents.pointerEnterHandler);
+        }
+
+        if (triggerAction != null && triggerAction.WasPressedThisFrame() && hovered)
+        {
+            pressed = hovered;
+            ExecuteEvents.Execute(pressed, pointer, ExecuteEvents.pointerDownHandler);
+        }
+
+        if (triggerAction != null && triggerAction.WasReleasedThisFrame() && pressed)
+        {
+            ExecuteEvents.Execute(pressed, pointer, ExecuteEvents.pointerUpHandler);
+            if (pressed == hovered)
+                ExecuteEvents.Execute(pressed, pointer, ExecuteEvents.pointerClickHandler);
+            pressed = null;
+        }
+    }
+
+    static void ClearUIInteraction(ref GameObject hovered, ref GameObject pressed, ref PointerEventData pointer)
+    {
+        if (pointer != null)
+        {
+            if (pressed) ExecuteEvents.Execute(pressed, pointer, ExecuteEvents.pointerUpHandler);
+            if (hovered) ExecuteEvents.Execute(hovered, pointer, ExecuteEvents.pointerExitHandler);
+        }
+        hovered = null;
+        pressed = null;
     }
 
     public void HideGloves()
     {
+        ClearUIInteraction(ref leftHovered, ref leftPressed, ref leftPointer);
+        ClearUIInteraction(ref rightHovered, ref rightPressed, ref rightPointer);
         if (leftGlove) leftGlove.gameObject.SetActive(false);
         if (rightGlove) rightGlove.gameObject.SetActive(false);
     }
@@ -207,9 +404,22 @@ internal sealed class ValleyQuestTracking
         if (subsystem != null) subsystem.trackingOriginUpdated -= OriginChanged;
         if (poseDriver) poseDriver.enabled = false;
         controls.Disable();
+        leftTrigger?.Disable();
+        rightTrigger?.Disable();
+        leftAimPos?.Disable();
+        leftAimRot?.Disable();
+        rightAimPos?.Disable();
+        rightAimRot?.Disable();
+        leftTrigger?.Dispose();
+        rightTrigger?.Dispose();
+        leftAimPos?.Dispose();
+        leftAimRot?.Dispose();
+        rightAimPos?.Dispose();
+        rightAimRot?.Dispose();
         Object.Destroy(positionRef);
         Object.Destroy(rotationRef);
         Object.Destroy(stateRef);
         Object.Destroy(controls);
+        if (rayMaterial) Object.Destroy(rayMaterial);
     }
 }

@@ -6,34 +6,34 @@ using UnityEngine.InputSystem;
 namespace Part3.Snowball
 {
     /// <summary>
-    /// 没有头显时的桌面测试工具（接上头显时自动不生效）。每个功能只有一个键，都避开了键鼠模拟器的按键：
+    /// Desktop controls are disabled when a headset is active. Each action has a dedicated key.
     ///
-    ///   P       在面前放一团刚抓出来的松雪（会慢慢转，方便看形状）
-    ///   N       再合进来一团雪 = 变大        （头显里：两只手各抓一团碰在一起）
-    ///   按住 O   两只手往里挤 = 压实          （头显里：双手握着往里挤）
-    ///   按住 U   两只手搓 = 搓圆              （头显里：双手握着拧 / 来回搓）
-    ///   Enter   扔出去（面前没有雪团时扔一个压实的标准雪球，用来测撞击声）
+    /// P: Preview a freshly gathered handful of snow as it slowly rotates.
+    /// N: Merge another handful to increase its size.
+    /// Hold O: Squeeze the snow to pack it.
+    /// Hold U: Rub the snow to round it.
+    /// Enter: Throw the preview, or launch a standard packed ball if no preview exists.
     /// </summary>
     public class DesktopSnowballTester : MonoBehaviour
     {
         public GameObject snowballPrefab;
 
-        [Tooltip("扔出去的速度（米/秒）")]
+        [Tooltip("Throw speed in metres per second.")]
         public float throwSpeed = 12f;
 
-        [Tooltip("往上抬的角度，让雪球有一点抛物线")]
+        [Tooltip("Upward launch angle for an arcing throw.")]
         public float upwardAngle = 6f;
 
-        [Tooltip("只在没有头显（用模拟器）时生效")]
+        [Tooltip("Enable only without a headset, including simulator sessions.")]
         public bool onlyWithoutHeadset = true;
 
-        [Header("面前搓雪团（P）")]
-        [Tooltip("雪团离眼睛多远（米）")]
+        [Header("Snowball preview (P)")]
+        [Tooltip("Preview distance from the eyes in metres.")]
         public float previewDistance = 0.3f;
         public float squeezePerSecond = 0.6f;
         public float rubPerSecond = 1.2f;
 
-        [Tooltip("在 Game 窗口左上角显示按键和雪团状态")]
+        [Tooltip("Show controls and snowball properties in the Game view.")]
         public bool showOnScreenHelp = true;
 
         Camera         m_Camera;
@@ -55,7 +55,7 @@ namespace Part3.Snowball
                 FollowCamera();
                 float dt = Time.deltaTime;
                 if (Pressed(KeyMerge))   m_Preview.DesktopMergeHandful();
-                if (Held(KeySqueeze))    m_Preview.DesktopSqueeze(m_Camera.transform.right, squeezePerSecond * dt);   // 左右两只手往中间挤
+                if (Held(KeySqueeze))    m_Preview.DesktopSqueeze(m_Camera.transform.right, squeezePerSecond * dt);   // Squeeze along the camera's horizontal axis.
                 if (Held(KeyRub))        m_Preview.DesktopRub(rubPerSecond * dt);
             }
 
@@ -66,7 +66,7 @@ namespace Part3.Snowball
             }
         }
 
-        // ── 扔 ──────────────────────────────────────────────────────
+        // Throwing
 
         void ThrowNew()
         {
@@ -104,7 +104,7 @@ namespace Part3.Snowball
             if (projectile != null) projectile.MarkThrown();
         }
 
-        // ── 面前搓雪团 ──────────────────────────────────────────────
+        // Snowball preview
 
         void SpawnPreview()
         {
@@ -115,11 +115,11 @@ namespace Part3.Snowball
             m_Preview = ball.GetComponent<SnowballShaper>();
             if (m_Preview == null)
             {
-                Debug.LogWarning("[Part3] 雪球 Prefab 上没有 SnowballShaper");
+                Debug.LogWarning("[Part3] The snowball prefab has no SnowballShaper.");
                 Destroy(ball);
                 return;
             }
-            m_Preview.InitFromPile(null);   // 和从 Compacted 雪堆抓出来的一样
+            m_Preview.InitFromPile(null);   // Use the same initial state as the compacted snow pile.
 
             var rb = ball.GetComponent<Rigidbody>();
             if (rb != null) { rb.isKinematic = true; rb.useGravity = false; }
@@ -133,7 +133,7 @@ namespace Part3.Snowball
         {
             if (m_Camera == null || m_Preview == null) return;
             var t = m_Camera.transform;
-            m_Spin += 25f * Time.deltaTime;                               // 慢慢转，看得到被挤扁的方向
+            m_Spin += 25f * Time.deltaTime;                               // Rotate slowly to reveal flattened sides.
             m_Preview.transform.position = t.position + t.forward * (previewDistance + m_Preview.WorldRadius);
             m_Preview.transform.rotation = Quaternion.AngleAxis(m_Spin, Vector3.up);
         }
@@ -144,7 +144,7 @@ namespace Part3.Snowball
             m_Preview = null;
         }
 
-        // ── 屏幕提示 ────────────────────────────────────────────────
+        // On-screen controls
 
         void OnGUI()
         {
@@ -155,15 +155,15 @@ namespace Part3.Snowball
                 m_Style.normal.textColor = Color.white;
             }
 
-            string text = "桌面测试　P 抓一团雪　N 再合一团（变大）　按住 O 挤（压实）　按住 U 搓（搓圆）　Enter 扔";
+            string text = "Desktop controls: P grab snow | N merge | Hold O to pack | Hold U to round | Enter to throw";
             if (m_Preview != null)
             {
                 var s = m_Preview;
-                string state = s.Packing < 0.2f ? "<color=#ff9a9a>太松，扔出去会散</color>"
-                             : s.Irregularity > 0.35f ? "<color=#ffe08a>歪歪扭扭，飞的时候会飘</color>"
-                             : "<color=#a8ffb0>可以扔了</color>";
-                text += $"\n雪量 {s.Snow:0.0}　压实 {s.Packing:0.00}　不规则 {s.Irregularity:0.00}" +
-                        $"　直径 {s.WorldRadius * 200f:0} cm　{state}";
+                string state = s.Packing < 0.2f ? "<color=#ff9a9a>Too loose: breaks apart in flight</color>"
+                             : s.Irregularity > 0.35f ? "<color=#ffe08a>Uneven: drifts in flight</color>"
+                             : "<color=#a8ffb0>Ready to throw</color>";
+                text += $"\nSnow {s.Snow:0.0} | Packing {s.Packing:0.00} | Irregularity {s.Irregularity:0.00}" +
+                        $" | Diameter {s.WorldRadius * 200f:0} cm | {state}";
             }
 
             var rect = new Rect(10f, 10f, 820f, m_Preview != null ? 52f : 28f);
@@ -171,7 +171,7 @@ namespace Part3.Snowball
             GUI.Label(new Rect(rect.x + 8f, rect.y + 4f, rect.width - 16f, rect.height), text, m_Style);
         }
 
-        // ── 按键：每个功能只有一个键 ─────────────────────────────────
+        // Keyboard bindings
 
 #if ENABLE_INPUT_SYSTEM
         const Key KeySpawn = Key.P, KeyMerge = Key.N, KeySqueeze = Key.O, KeyRub = Key.U, KeyThrow = Key.Enter;

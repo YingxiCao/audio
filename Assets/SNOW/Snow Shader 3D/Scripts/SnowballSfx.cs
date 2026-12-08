@@ -4,9 +4,9 @@ using UnityEngine;
 namespace Part3.Snowball
 {
     /// <summary>
-    /// 1) 播放 3D 单次音效（声音从撞击点发出，玩家能听出方向）。
-    /// 2) 在还没有导入真实录音时，用程序合成“占位”撞击声，保证一打开就有声音。
-    ///    之后把 freesound 下载的音效拖进 SnowballAudioBank 就会自动替换。
+    /// Play spatialized one-shot sounds at the impact point.
+    /// Generate fallback impact sounds when recordings are unavailable.
+    /// Assign recordings in SnowballAudioBank to replace the fallback sounds.
     /// </summary>
     public static class SnowballSfx
     {
@@ -14,7 +14,7 @@ namespace Part3.Snowball
         static readonly Dictionary<SnowSurfaceType, AudioClip[]> s_Cache = new Dictionary<SnowSurfaceType, AudioClip[]>();
 
         // ─────────────────────────────────────────────────────────────
-        //  播放
+        // Playback
         // ─────────────────────────────────────────────────────────────
 
         public static void PlayAt(AudioClip clip, Vector3 position, float volume, float pitch = 1f,
@@ -30,7 +30,7 @@ namespace Part3.Snowball
             src.clip         = clip;
             src.volume       = Mathf.Clamp01(volume);
             src.pitch        = pitch;
-            src.spatialBlend = 1f;                       // 完全 3D
+            src.spatialBlend = 1f;                       // Fully spatialized playback.
             src.dopplerLevel = 0f;
             src.rolloffMode  = AudioRolloffMode.Logarithmic;
             src.minDistance  = minDistance;
@@ -41,7 +41,7 @@ namespace Part3.Snowball
         }
 
         // ─────────────────────────────────────────────────────────────
-        //  占位音效（程序合成）
+        // Synthesized impact sounds
         // ─────────────────────────────────────────────────────────────
 
         public static AudioClip GetPlaceholder(SnowSurfaceType type)
@@ -74,7 +74,7 @@ namespace Part3.Snowball
             var rng = new System.Random(((int)type + 1) * 7919 + variant * 104729);
             float detune = 1f + (variant - 1) * 0.045f;
 
-            // “雪团拍扁”的基础层：所有表面都有
+            // All surfaces share a basic snow impact layer.
             float splatCut, splatTau, splatGain;
             switch (type)
             {
@@ -98,7 +98,7 @@ namespace Part3.Snowball
                 float white = (float)(rng.NextDouble() * 2.0 - 1.0);
                 float attack = Mathf.Clamp01(t / 0.002f);
 
-                // 雪拍扁 + 细碎颗粒
+                // Snow impact and granular noise.
                 lpSplat += aSplat * (white - lpSplat);
                 if (t < 0.12f && rng.NextDouble() < 0.004) grainEnv = 1f;
                 grainEnv *= 0.992f;
@@ -108,25 +108,25 @@ namespace Part3.Snowball
                 switch (type)
                 {
                     case SnowSurfaceType.Wood:
-                        // 木头：低沉的“咚”，几个衰减很快的分音
+                        // Wood: low knock with rapidly decaying overtones.
                         body = 0.55f * Mathf.Sin(2f * Mathf.PI * 185f * detune * t) * Mathf.Exp(-t / 0.060f)
                              + 0.30f * Mathf.Sin(2f * Mathf.PI * 432f * detune * t) * Mathf.Exp(-t / 0.040f)
                              + 0.15f * Mathf.Sin(2f * Mathf.PI * 705f * detune * t) * Mathf.Exp(-t / 0.025f);
                         break;
 
                     case SnowSurfaceType.Glass:
-                        // 玻璃：清脆的“叮”，高频分音拖尾更长
+                        // Glass: bright high-frequency ringing with a longer tail.
                         body = 0.30f * Mathf.Sin(2f * Mathf.PI * 2350f * detune * t) * Mathf.Exp(-t / 0.22f)
                              + 0.22f * Mathf.Sin(2f * Mathf.PI * 3720f * detune * t) * Mathf.Exp(-t / 0.15f)
                              + 0.15f * Mathf.Sin(2f * Mathf.PI * 5180f * detune * t) * Mathf.Exp(-t / 0.10f)
                              + 0.08f * Mathf.Sin(2f * Mathf.PI * 6900f * detune * t) * Mathf.Exp(-t / 0.06f);
-                        // 开头的一下硬碰撞
+                        // Add a hard initial transient.
                         lpGrit += aGrit * (white - lpGrit);
                         body += (white - lpGrit) * Mathf.Exp(-t / 0.004f) * 0.6f;
                         break;
 
                     case SnowSurfaceType.Brick:
-                        // 砖墙：闷的“噗”，没有共鸣，只有低频冲击 + 一点颗粒
+                        // Brick: low, muffled impact with a short scrape.
                         lpLow += aLow * (white - lpLow);
                         body = lpLow * 2.2f * Mathf.Exp(-t / 0.055f)
                              + 0.45f * Mathf.Sin(2f * Mathf.PI * 92f * detune * t) * Mathf.Exp(-t / 0.045f);

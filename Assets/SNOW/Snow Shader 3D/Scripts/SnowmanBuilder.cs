@@ -5,51 +5,51 @@ using UnityEngine.XR.Interaction.Toolkit.Interactors;
 namespace Part3.Snowball
 {
     /// <summary>
-    /// 堆雪人区域的总控：
-    ///   · 叠雪球：雪球放到底座 / 上一节上方松手 → 吸附叠好（最多 3 节）
-    ///   · 装饰：装饰靠近雪球表面松手 → 贴上去
-    ///   · 推倒：雪球砸中、或手快速推过雪人 → 雪人倒下，装饰掉落
-    ///   · 音乐：开始堆雪人后循环播放 buildMusic；推倒时播放 knockOverMusic
-    ///     （两首都先空着，把音频文件拖进来即可）
+    /// Controls the snowman exhibit.
+    /// Release a section over the base or the previous section to snap it into the stack.
+    /// Release a decoration near a section to attach it.
+    /// A fast hand push or snowball impact topples the snowman and releases its decorations.
+    /// Loop buildMusic while building and play knockOverMusic when toppled.
+    /// Assign music clips in the Inspector.
     /// </summary>
     public class SnowmanBuilder : MonoBehaviour
     {
-        [Header("底座（位置 = 底座表面中心，蓝色 Z 轴 = 雪人正面朝向）")]
+        [Header("Base centre and orientation (local +Z faces forward)")]
         public Transform basePoint;
         public int maxParts = 3;
 
-        [Header("叠雪球的吸附范围")]
+        [Header("Stack snapping")]
         public float snapHorizontalRadius = 0.45f;
-        [Tooltip("上下两节雪球中心距离 = (两个半径之和) × 这个值，越小叠得越紧")]
+        [Tooltip("Centre spacing equals the sum of both radii times this factor. Smaller values increase overlap.")]
         [Range(0.6f, 1f)] public float stackOverlap = 0.82f;
 
-        [Header("装饰")]
-        [Tooltip("装饰离雪球表面多近松手会贴上去（米）")]
+        [Header("Decorations")]
+        [Tooltip("Maximum attachment distance from the surface in metres.")]
         public float decorationAttachDistance = 0.12f;
-        [Tooltip("至少几个装饰 + 3 节雪球算“完成”")]
+        [Tooltip("Number of decorations required to complete a three-section snowman.")]
         public int decorationsToComplete = 3;
 
-        [Header("推倒")]
-        [Tooltip("雪球砸中雪人的速度超过这个值就推倒（米/秒）")]
+        [Header("Knockdown")]
+        [Tooltip("Minimum snowball impact speed to topple the snowman in metres per second.")]
         public float knockOverSnowballSpeed = 4f;
-        [Tooltip("手（手柄）穿过雪人的速度超过这个值就推倒（米/秒）")]
+        [Tooltip("Minimum hand push speed to topple the snowman in metres per second.")]
         public float handPushSpeed = 1.6f;
         public float knockImpulse = 1.5f;
 
-        [Header("音乐（先空着，之后把音频文件拖进来）")]
-        [Tooltip("堆雪人时循环播放")]
+        [Header("Music clips")]
+        [Tooltip("Loop while building the snowman.")]
         public AudioClip buildMusic;
-        [Tooltip("雪人被推倒时播放")]
+        [Tooltip("Play when the snowman falls.")]
         public AudioClip knockOverMusic;
-        [Tooltip("buildMusic 为空时，用程序生成的原创八音盒循环代替")]
+        [Tooltip("Use a synthesized music-box loop when buildMusic is empty.")]
         public bool usePlaceholderMusicWhenEmpty = false;
         [Range(0f, 1f)] public float musicVolume = 0.6f;
-        [Tooltip("推倒雪人时那首歌（Let It Go）的音量，单独调")]
+        [Tooltip("Independent playback volume for the knockdown song (Let It Go).")]
         [Range(0f, 1f)] public float knockOverVolume = 1f;
-        [Tooltip("帽子扔到地上后，帽子的歌多少秒内淡出停掉")]
+        [Tooltip("Seconds to fade out a hat theme after the hat lands on the ground.")]
         public float themeFadeOutSeconds = 1.2f;
 
-        [Header("音效（可选，留空用程序合成的占位声）")]
+        [Header("Optional sound effects with synthesized fallbacks")]
         public AudioClip snapClip;
         public AudioClip decorateClip;
         public AudioClip completeClip;
@@ -64,9 +64,9 @@ namespace Part3.Snowball
         readonly List<SnowmanDecoration> m_Decorations = new List<SnowmanDecoration>();
 
         AudioSource m_Music, m_Stinger;
-        float m_Duck = 1f;       // 走出雪之结界时被 SnowBarrier 压低（0~1）
+        float m_Duck = 1f;       // SnowBarrier attenuates the music outside the boundary (0 to 1).
 
-        // 手推检测
+        // Hand push detection
         readonly List<XRBaseInteractor>              m_Hands   = new List<XRBaseInteractor>();
         readonly Dictionary<XRBaseInteractor, Vector3> m_LastPos = new Dictionary<XRBaseInteractor, Vector3>();
         float m_NextHandScan;
@@ -82,7 +82,7 @@ namespace Part3.Snowball
             m_Music   = CreateSource("Build Music", true);
             m_Stinger = CreateSource("Knock Over Music", false);
             m_Stinger.volume       = knockOverVolume;
-            m_Stinger.spatialBlend = 0.2f;    // 推倒的歌基本不随距离变小，走开几步也听得清
+            m_Stinger.spatialBlend = 0.2f;    // Keep the knockdown song audible as the player walks away.
         }
 
         AudioSource CreateSource(string name, bool loop)
@@ -93,7 +93,7 @@ namespace Part3.Snowball
             src.playOnAwake  = false;
             src.loop         = loop;
             src.volume       = musicVolume;
-            src.spatialBlend = 0.5f;          // 一半 3D：靠近雪人更响，但离远了也听得到
+            src.spatialBlend = 0.5f;          // Partially spatialize the music so it is louder near the snowman.
             src.dopplerLevel = 0f;
             src.rolloffMode  = AudioRolloffMode.Logarithmic;
             src.minDistance  = 2f;
@@ -112,12 +112,12 @@ namespace Part3.Snowball
         }
 
         // ═════════════════════════════════════════════════════════════
-        //  音乐
+        // Music playback
         // ═════════════════════════════════════════════════════════════
 
-        AudioClip m_ThemeClip;   // 拿起圣诞帽 / 马戏帽后换成的音乐，推倒或复位后清空
+        AudioClip m_ThemeClip;   // Hat theme override, cleared on knockdown or reset.
 
-        /// <summary>玩家开始堆雪人（拿起雪球或装饰）时调用。</summary>
+        /// <summary>Called when the player starts building or picks up a section or decoration.</summary>
         public void NotifyBuilding()
         {
             StopThemeFade();
@@ -135,8 +135,8 @@ namespace Part3.Snowball
         }
 
         /// <summary>
-        /// 拿起有专属音乐的装饰（圣诞帽 / 马戏帽）时调用：停掉堆雪人音乐，循环播放这首。
-        /// 之后继续堆雪人也保持这首，直到拿起另一顶帽子、推倒或复位。
+        /// Picking up a musical decoration replaces the building loop with its theme.
+        /// Keep the theme until another hat is selected or the snowman falls or resets.
         /// </summary>
         public void PlayThemeMusic(AudioClip clip)
         {
@@ -146,7 +146,7 @@ namespace Part3.Snowball
         }
 
         /// <summary>
-        /// 雪之结界用：玩家走出结界时把这里的音乐压低（0 = 静音，1 = 正常）。
+        /// Attenuate the music outside the barrier, from silent (0) to full volume (1).
         /// </summary>
         public void SetMusicDuck(float amount)
         {
@@ -164,8 +164,8 @@ namespace Part3.Snowball
         Coroutine m_ThemeFade;
 
         /// <summary>
-        /// 帽子被扔到地上（没戴在雪人头上）时调用：这顶帽子的歌淡出停掉。
-        /// 之后再拿起雪球或装饰，会回到普通的堆雪人音乐。
+        /// Fade out the hat theme when the hat lands without attaching to the snowman.
+        /// Picking up another ordinary section or decoration resumes the building music.
         /// </summary>
         public void StopThemeMusic(AudioClip clip)
         {
@@ -174,7 +174,7 @@ namespace Part3.Snowball
             if (m_Music == null || m_Music.clip != clip || !m_Music.isPlaying) return;
             StopThemeFade();
             m_ThemeFade = StartCoroutine(FadeOutMusic(themeFadeOutSeconds));
-            Debug.Log("[Part3] 帽子扔到地上了，帽子的歌停掉");
+            Debug.Log("[Part3] Hat landed. Stopping its theme.");
         }
 
         System.Collections.IEnumerator FadeOutMusic(float seconds)
@@ -199,7 +199,7 @@ namespace Part3.Snowball
         }
 
         // ═════════════════════════════════════════════════════════════
-        //  叠雪球
+        // Stacking
         // ═════════════════════════════════════════════════════════════
 
         Vector3 NextStackPosition(float radius)
@@ -211,7 +211,7 @@ namespace Part3.Snowball
             return top.transform.position + Up * ((top.Radius + radius) * stackOverlap);
         }
 
-        /// <summary>雪球松手后调用：在吸附范围内就叠上去。</summary>
+        /// <summary>Snap a released section into place when it is within range.</summary>
         public bool TrySnap(SnowmanPart part)
         {
             if (part == null || part.IsStacked || m_Stack.Count >= maxParts) return false;
@@ -241,7 +241,7 @@ namespace Part3.Snowball
             CheckComplete();
         }
 
-        /// <summary>拿起已经叠好的一节：它上面的几节会掉下来。</summary>
+        /// <summary>Remove a stacked section and let the sections above it fall.</summary>
         public void Unstack(SnowmanPart part)
         {
             int index = m_Stack.IndexOf(part);
@@ -256,7 +256,7 @@ namespace Part3.Snowball
             IsComplete = false;
         }
 
-        /// <summary>按当前大小重新排列（改变某一节大小之后调用）。</summary>
+        /// <summary>Reposition the stack after a section changes size.</summary>
         public void Relayout()
         {
             var parts = new List<SnowmanPart>(m_Stack);
@@ -269,7 +269,7 @@ namespace Part3.Snowball
         }
 
         // ═════════════════════════════════════════════════════════════
-        //  装饰
+        // Decorations
         // ═════════════════════════════════════════════════════════════
 
         public bool TryAttachDecoration(SnowmanDecoration deco)
@@ -341,11 +341,11 @@ namespace Part3.Snowball
             IsComplete = true;
             var clip = completeClip != null ? completeClip : SnowmanSfx.Chime;
             SnowballSfx.PlayAt(clip, m_Stack[m_Stack.Count - 1].transform.position, 0.8f, 1f, 1f, 30f);
-            Debug.Log("[Part3] 雪人完成了！");
+            Debug.Log("[Part3] Snowman complete!");
         }
 
         // ═════════════════════════════════════════════════════════════
-        //  推倒
+        // Knockdown
         // ═════════════════════════════════════════════════════════════
 
         void Update()
@@ -396,7 +396,7 @@ namespace Part3.Snowball
             return false;
         }
 
-        /// <summary>推倒雪人：所有节变成可掉落，装饰掉下来，播放推倒音乐。</summary>
+        /// <summary>Release the sections and decorations, then play the knockdown music.</summary>
         public void KnockOver(Vector3 pushDirection, Vector3 point)
         {
             if (m_Stack.Count < 2 || IsKnockedOver) return;
@@ -405,14 +405,14 @@ namespace Part3.Snowball
             if (dir.sqrMagnitude < 1e-4f) dir = -Front;
             dir.Normalize();
 
-            // 装饰掉下来
+            // Release attached decorations.
             foreach (var d in m_Decorations)
             {
                 if (d == null || d.AttachedTo == null) continue;
                 d.FallOff((dir + Random.insideUnitSphere * 0.6f) * 0.15f);
             }
 
-            // 越上面的雪球推得越多，看起来像是“倒下”
+            // Push the upper sections harder to create a toppling motion.
             for (int i = 0; i < m_Stack.Count; i++)
             {
                 var p = m_Stack[i];
@@ -439,11 +439,11 @@ namespace Part3.Snowball
                 m_Stinger.Play();
             }
 
-            Debug.Log("[Part3] 雪人被推倒了！");
+            Debug.Log("[Part3] Snowman knocked over!");
         }
 
         // ═════════════════════════════════════════════════════════════
-        //  复位 / 桌面测试
+        // Reset and desktop tests
         // ═════════════════════════════════════════════════════════════
 
         public void ResetStation()
@@ -458,7 +458,7 @@ namespace Part3.Snowball
             if (m_Stinger.isPlaying) m_Stinger.Stop();
         }
 
-        /// <summary>桌面测试：把下一个（最大的）雪球直接叠上去。</summary>
+        /// <summary>Desktop test: snap another idle section onto the stack.</summary>
         public void AutoStackNext()
         {
             if (m_Stack.Count >= maxParts) return;
@@ -478,7 +478,7 @@ namespace Part3.Snowball
             DecorationSlot.ArmLeft, DecorationSlot.ArmRight
         };
 
-        /// <summary>桌面测试：按顺序把下一个装饰放到默认位置。</summary>
+        /// <summary>Desktop test: attach the next decoration at its default position.</summary>
         public void AutoDecorateNext()
         {
             if (m_Stack.Count == 0) return;
@@ -497,7 +497,7 @@ namespace Part3.Snowball
 
                 SnowmanPart head = m_Stack[m_Stack.Count - 1];
                 SnowmanPart body = m_Stack.Count >= 2 ? m_Stack[m_Stack.Count - 2] : head;
-                Vector3 r = Vector3.Cross(Up, Front).normalized;   // 雪人的右手方向（从雪人看出去）
+                Vector3 r = Vector3.Cross(Up, Front).normalized;   // Right direction from the snowman's perspective.
 
                 SnowmanPart part = head;
                 Vector3 dir;
@@ -520,8 +520,8 @@ namespace Part3.Snowball
         }
 
         /// <summary>
-        /// 桌面测试：模拟“拿起某顶帽子”——换成这顶帽子的音乐，并戴到雪人头上（雪人已经叠好时）。
-        /// keyword 匹配帽子物体名字，例如 "Santa"、"Top Hat"。
+        /// Desktop test: select a hat, play its song and attach it if the snowman has a head.
+        /// Match the hat by an object name keyword such as Santa or Top Hat.
         /// </summary>
         public void TryOnHat(string keyword)
         {
@@ -533,7 +533,7 @@ namespace Part3.Snowball
             }
             if (hat == null) return;
 
-            // 先把头上别的帽子放回桌子
+            // Return any other hat on the head to its home position.
             foreach (var d in m_Decorations)
                 if (d != null && d != hat && d.slot == DecorationSlot.Hat && d.AttachedTo != null)
                     d.ResetHome();
@@ -545,7 +545,7 @@ namespace Part3.Snowball
                 Attach(hat, m_Stack[m_Stack.Count - 1], Up);
         }
 
-        /// <summary>桌面测试：改变最上面一节的大小（0.5 ~ 2 倍原始大小）。</summary>
+        /// <summary>Desktop test: scale the top section between 0.5 and 2 times its original size.</summary>
         public void ScaleTop(float factor)
         {
             if (m_Stack.Count == 0) return;
@@ -557,7 +557,7 @@ namespace Part3.Snowball
             Relayout();
         }
 
-        /// <summary>桌面测试：从玩家方向把雪人推倒。</summary>
+        /// <summary>Desktop test: topple the snowman away from the player.</summary>
         public void KnockOverFromViewer()
         {
             var cam = Camera.main;

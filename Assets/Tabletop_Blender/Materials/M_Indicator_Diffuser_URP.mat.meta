@@ -1,0 +1,15 @@
+fileFormatVersion: 2
+guid: 9b684819510a4fe4b930877f8dfd8217
+NativeFormatImporter:
+  externalObjects: {}
+  mainObjectFileID: 2100000
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+AssetOrigin:
+  serializedVersion: 1
+  productId: 417024
+  packageName: "Tabletop Blender \u2014 Kitchen Appliance"
+  packageVersion: 1.0
+  assetPath: Assets/Tabletop_Blender/Materials/M_Indicator_Diffuser_URP.mat
+  uploadId: 1019544

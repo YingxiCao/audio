@@ -1,0 +1,15 @@
+fileFormatVersion: 2
+guid: 5e7bfbe334f1e1f42aa135a01ffad086
+NativeFormatImporter:
+  externalObjects: {}
+  mainObjectFileID: 2100000
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+AssetOrigin:
+  serializedVersion: 1
+  productId: 417024
+  packageName: "Tabletop Blender \u2014 Kitchen Appliance"
+  packageVersion: 1.0
+  assetPath: Assets/Tabletop_Blender/Materials/M_Blade_Stainless_Steel_URP.mat
+  uploadId: 1019544

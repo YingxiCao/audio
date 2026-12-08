@@ -1,0 +1,15 @@
+fileFormatVersion: 2
+guid: af4ecaf15be5bde40917a18e19f658a5
+NativeFormatImporter:
+  externalObjects: {}
+  mainObjectFileID: 2100000
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+AssetOrigin:
+  serializedVersion: 1
+  productId: 417024
+  packageName: "Tabletop Blender \u2014 Kitchen Appliance"
+  packageVersion: 1.0
+  assetPath: Assets/Tabletop_Blender/Materials/M_Charcoal_Polymer_URP.mat
+  uploadId: 1019544

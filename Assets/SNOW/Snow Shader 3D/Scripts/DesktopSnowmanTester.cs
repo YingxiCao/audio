@@ -6,11 +6,11 @@ using UnityEngine.InputSystem;
 namespace Part3.Snowball
 {
     /// <summary>
-    /// 没有头显时测试堆雪人的快捷键：
-    ///   F1 叠下一个雪球   F2 放下一个装饰   F3 全部复位
-    ///   F4 最上面一节变小 F5 最上面一节变大 F6 把雪人推倒
-    ///   F7 戴圣诞帽（换 Santa Tell Me）  F9 戴马戏帽（换 This Is Me）（F8 被这台电脑别的程序占用了）
-    /// （也可以按 Enter 扔雪球去砸雪人）
+    /// Desktop shortcuts for testing without a headset.
+    /// F1: Stack a section. F2: Add a decoration. F3: Reset.
+    /// F4/F5: Shrink or enlarge the top section. F6: Knock over the snowman.
+    /// F7: Santa hat (Santa Tell Me). F9: Circus hat (This Is Me). F8 is reserved by another scene.
+    /// Press Enter to throw a snowball at the snowman.
     /// </summary>
     public class DesktopSnowmanTester : MonoBehaviour
     {

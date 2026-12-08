@@ -372,10 +372,7 @@ MonoBehaviour:
   visualRenderer: {fileID: 1380555635927021600}
   minSnow: 0.3
   maxSnow: 20
-  addSnowPerSecond: 2
-  shedPerSecond: 1.2
   twoHandPackRate: 1.5
-  oneHandPackRate: 0.45
   looseVolume: 1.9
   squeezeReach: 0.2
   squeezeDeadzone: 0.02
@@ -383,7 +380,7 @@ MonoBehaviour:
   roundRate: 1.2
   maxAspect: 2.2
   hapticAmplitude: 0.35
-  soundVolume: 0.5
+  soundVolume: 0.15
   massPerSnow: 0.15
   baseThrowVelocityScale: 2.2
   biggestThrowFactor: 0.75

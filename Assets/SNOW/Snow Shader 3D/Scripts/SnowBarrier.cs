@@ -4,41 +4,41 @@ using UnityEngine;
 namespace Part3.Snowball
 {
     /// <summary>
-    /// 雪之结界：把第三部分整个区域围起来的一圈飘雪屏障。
-    ///   · 结界边上是一圈不停飘落的雪幕 + 半透明的冰蓝光墙，地上有一圈发光的界线
-    ///   · 玩家（头显 / 主相机）走出结界 → 淡入循环播放 outsideMusic（Back to December），
-    ///     同时把堆雪人区的音乐淡出
-    ///   · 走回结界 → 反过来：Back to December 淡出，结界里的音乐恢复
-    ///   · 靠近边界时光墙会变亮，提醒玩家快到边了
-    /// 只看水平距离（不管高度），圆心就是这个物体的位置。
+    /// A circular snow curtain marks the boundary of the third exhibit.
+    /// Falling snow and a translucent blue wall show the boundary.
+    /// Outside the boundary, loop outsideMusic (Back to December).
+    /// Fade down the snowman music at the same time.
+    /// On re-entry, fade out the outside track and restore the snowman music.
+    /// Brighten the wall as the player approaches the edge.
+    /// Measure horizontal distance from this object's position, ignoring height.
     /// </summary>
     public class SnowBarrier : MonoBehaviour
     {
-        [Header("范围（圆心 = 这个物体，水平半径，单位米）")]
+        [Header("Boundary (horizontal radius in metres, centred on this object)")]
         public float radius = 8f;
 
-        [Header("离开结界时播放")]
+        [Header("Outside music")]
         public AudioClip outsideMusic;
         [Range(0f, 1f)] public float outsideVolume = 0.8f;
-        [Tooltip("淡入 / 淡出用多少秒")]
+        [Tooltip("Fade duration in seconds.")]
         public float fadeSeconds = 1.5f;
-        [Tooltip("离开结界时把堆雪人区的音乐一起淡出，回来再恢复")]
+        [Tooltip("Fade the snowman music out on exit and restore it on re-entry.")]
         public bool duckInsideMusic = true;
 
-        [Header("光墙显示")]
+        [Header("Boundary wall")]
         public Renderer wallRenderer;
         public Color wallColor = new Color(0.62f, 0.82f, 1f, 0.65f);
-        [Tooltip("离边界多近时光墙开始变亮（米）")]
+        [Tooltip("Distance from the edge at which the wall starts glowing, in metres.")]
         public float edgeGlowDistance = 1.5f;
 
-        [Tooltip("留空 = 自动用主相机（戴头显时就是头的位置）")]
+        [Tooltip("Leave empty to track the main camera, including the headset pose.")]
         public Transform player;
 
-        /// <summary>玩家现在是否在结界外面。</summary>
+        /// <summary>Whether the player is currently outside the boundary.</summary>
         public bool PlayerOutside { get; private set; }
 
         AudioSource m_Source;
-        float m_Blend;                 // 0 = 在结界里，1 = 在结界外（淡入淡出进度）
+        float m_Blend;                 // Fade progress from inside (0) to outside (1).
         SnowmanBuilder[] m_Builders;
         MaterialPropertyBlock m_Block;
         static readonly int s_ColorId = Shader.PropertyToID("_BaseColor");
@@ -49,10 +49,10 @@ namespace Part3.Snowball
             m_Source.clip         = outsideMusic;
             m_Source.loop         = true;
             m_Source.playOnAwake  = false;
-            m_Source.spatialBlend = 0f;    // 2D：在结界外哪里都一样响
+            m_Source.spatialBlend = 0f;    // Use 2D playback throughout the outside area.
             m_Source.volume       = 0f;
 
-            // 找同一个场景里所有的堆雪人区，走出结界时把它们的音乐淡出
+            // Find the snowman builders in this scene to attenuate their music outside.
             var builders = new List<SnowmanBuilder>();
             foreach (var root in gameObject.scene.GetRootGameObjects())
                 builders.AddRange(root.GetComponentsInChildren<SnowmanBuilder>(true));
@@ -70,7 +70,7 @@ namespace Part3.Snowball
             }
         }
 
-        /// <summary>水平距离：玩家到结界圆心。</summary>
+        /// <summary>Horizontal distance from the player to the centre.</summary>
         public float DistanceToCenter(Vector3 worldPos)
         {
             Vector3 d = worldPos - transform.position;
@@ -89,18 +89,18 @@ namespace Part3.Snowball
                 PlayerOutside = outside;
                 if (outside)
                 {
-                    // 上一次已经完全淡出停掉了，就从头开始放；还在淡出中就接着放
+                    // Restart a stopped track; continue playback if it is still fading.
                     if (outsideMusic != null && !m_Source.isPlaying)
                     {
                         m_Source.clip = outsideMusic;
                         m_Source.time = 0f;
                         m_Source.Play();
                     }
-                    Debug.Log("[Part3] 离开了雪之结界 → 播放 " + (outsideMusic != null ? outsideMusic.name : "（没有设置音乐）"));
+                    Debug.Log("[Part3] Left the snow barrier. Outside music: " + (outsideMusic != null ? outsideMusic.name : "(unassigned)"));
                 }
                 else
                 {
-                    Debug.Log("[Part3] 回到雪之结界里");
+                    Debug.Log("[Part3] Returned inside the snow barrier.");
                 }
             }
 
@@ -121,10 +121,10 @@ namespace Part3.Snowball
         {
             if (wallRenderer == null) return;
 
-            float pulse = 0.85f + 0.15f * Mathf.Sin(Time.time * 1.3f);       // 缓慢呼吸
+            float pulse = 0.85f + 0.15f * Mathf.Sin(Time.time * 1.3f);       // Gentle pulsing glow.
             float near  = hasPlayer
                 ? 1f - Mathf.Clamp01(Mathf.Abs(dist - radius) / Mathf.Max(0.01f, edgeGlowDistance))
-                : 0f;                                                          // 越靠近边界越亮
+                : 0f;                                                          // Increase brightness near the boundary.
 
             var c = wallColor;
             c.a = Mathf.Clamp01(wallColor.a * pulse * (0.7f + 0.9f * near));

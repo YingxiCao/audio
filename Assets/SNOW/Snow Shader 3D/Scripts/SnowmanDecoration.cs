@@ -5,7 +5,7 @@ using UnityEngine.XR.Interaction.Toolkit.Interactables;
 
 namespace Part3.Snowball
 {
-    /// <summary>装饰默认放在雪人的哪个位置（桌面测试一键装饰时使用）。</summary>
+    /// <summary>Default placement slot when a decoration is attached automatically.</summary>
     public enum DecorationSlot
     {
         EyeLeft, EyeRight, Nose, Hat,
@@ -14,17 +14,17 @@ namespace Part3.Snowball
         Other
     }
 
-    /// <summary>贴到雪球表面时，哪个轴朝外。</summary>
+    /// <summary>Local axis that faces away from the snowball surface.</summary>
     public enum AttachAlign
     {
-        OutwardForward,   // 本地 +Z 朝外：眼睛、鼻子、纽扣、树枝手臂
-        OutwardUp         // 本地 +Y 朝外：帽子
+        OutwardForward,   // Local +Z faces out for eyes, nose, buttons and branch arms.
+        OutwardUp         // Local +Y faces out for hats.
     }
 
     /// <summary>
-    /// 雪人装饰（眼睛、胡萝卜鼻子、帽子、纽扣、树枝手臂…）。
-    /// 从桌子上拿起来，靠近雪球表面松手就会贴上去；再拿起来就会取下。
-    /// 有专属音乐的帽子（圣诞帽 / 马戏帽）：拿起来就放它的歌；没戴到雪人头上、扔到地上（或放回桌上）以后歌就停。
+    /// Snowman decorations include eyes, a carrot nose, hats, buttons and branch arms.
+    /// Release a decoration near the surface to attach it; pick it up again to detach it.
+    /// Musical hats play on pickup and fade out when dropped onto the ground or table.
     /// </summary>
     [RequireComponent(typeof(Rigidbody))]
     public class SnowmanDecoration : MonoBehaviour
@@ -33,10 +33,10 @@ namespace Part3.Snowball
         public DecorationSlot slot  = DecorationSlot.Other;
         public AttachAlign    align = AttachAlign.OutwardForward;
 
-        [Tooltip("贴上去时离雪球表面的距离（负数 = 嵌进去一点）")]
+        [Tooltip("Offset from the surface when attached. Negative values embed the decoration.")]
         public float surfaceOffset = -0.01f;
 
-        [Tooltip("可选：拿起这个装饰时换成这首音乐（循环），例如圣诞帽、马戏帽")]
+        [Tooltip("Optional looping theme played when this decoration is picked up.")]
         public AudioClip pickupMusic;
 
         public SnowmanPart AttachedTo { get; private set; }
@@ -91,7 +91,7 @@ namespace Part3.Snowball
         {
             if (IsHeld) return;
 
-            // XRI 松手时会把父物体恢复成拿起前的（可能是雪球），先放回原来的父物体
+            // Restore the original parent after XRI releases an item previously attached to a snowball.
             transform.SetParent(m_HomeParent, true);
             Body.isKinematic = false;
             Body.useGravity  = true;
@@ -106,7 +106,7 @@ namespace Part3.Snowball
             if (IsHeld || builder == null) yield break;
             builder.TryAttachDecoration(this);
 
-            // 帽子没戴上雪人：等它落到地上（或停下来）就把它的歌停掉
+            // Wait for an unattached hat to land before stopping its theme.
             if (pickupMusic != null && AttachedTo == null && !IsHeld)
                 yield return StopMusicWhenLanded();
         }
@@ -116,7 +116,7 @@ namespace Part3.Snowball
             float start = Time.time, still = 0f;
             while (Time.time - start < 4f)
             {
-                if (IsHeld || AttachedTo != null) yield break;      // 又被拿起来，或者后来戴上了
+                if (IsHeld || AttachedTo != null) yield break;      // Cancel if picked up again or attached.
                 if (m_Landed) break;
                 still = Body.linearVelocity.sqrMagnitude < 0.15f * 0.15f ? still + Time.deltaTime : 0f;
                 if (still > 0.25f && Time.time - start > 0.3f) break;
@@ -128,7 +128,7 @@ namespace Part3.Snowball
 
         void OnCollisionEnter(Collision collision)
         {
-            // 落地 = 碰到不是雪人的东西（地面、桌子……）
+            // Treat a collision other than the snowman as a landing on the ground, table or wall.
             if (IsHeld || AttachedTo != null) return;
             if (collision.collider.GetComponentInParent<SnowmanPart>() != null) return;
             m_Landed = true;
@@ -150,7 +150,7 @@ namespace Part3.Snowball
             AttachedTo = part;
         }
 
-        /// <summary>从雪人上掉下来（推倒时）。</summary>
+        /// <summary>Detach and fall when the snowman is knocked over.</summary>
         public void FallOff(Vector3 impulse)
         {
             AttachedTo = null;

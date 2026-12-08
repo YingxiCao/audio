@@ -4,7 +4,7 @@ using UnityEngine.XR.Interaction.Toolkit.Interactables;
 
 namespace Part3.Snowball
 {
-    /// <summary>红色“RESET”按钮：抓一下（或用射线选中）就把雪球和装饰放回原位。</summary>
+    /// <summary>Selecting the red RESET button returns the sections and decorations to their starting positions.</summary>
     [RequireComponent(typeof(XRSimpleInteractable))]
     public class SnowmanResetButton : MonoBehaviour
     {

@@ -6,22 +6,22 @@ using UnityEngine.SceneManagement;
 namespace Part3.Snowball
 {
     /// <summary>
-    /// 第三部分的玩法提示，戴头显也看得到（场景里的立体文字）：
-    ///   · 雪堆旁边一块操作提示牌：Grip 是哪个键、怎么做雪球、怎么扔
-    ///   · 手里拿着雪团时，雪团上方一句话提示下一步该怎么操作
+    /// Displays world-space instructions visible in the headset.
+    /// A board beside the piles explains the grip control, shaping and throwing.
+    /// A label above held snow suggests the next action.
     ///
-    /// 放进场景：菜单 Tools → Part3 Snowball → Add How-To-Play Board，会在雪堆右边放一个
-    /// “How To Play Board”物体（Scene 窗口里能看到一个框），可以拖动、旋转，文字在 Inspector 里改。
-    /// 场景里没放的话，Play 时只要有雪堆也会自动生成一块。
+    /// Use Tools > Part3 Snowball > Add How-To-Play Board to place the board beside the piles.
+    /// Move or rotate the board in the Scene view and edit its text in the Inspector.
+    /// If the scene contains piles but no board, create one at runtime.
     /// </summary>
     public class SnowballHowToPlay : MonoBehaviour
     {
-        [Header("提示牌")]
-        [Tooltip("自动放在雪堆一排的右边、朝向玩家；关掉就用这个物体自己的位置和朝向")]
+        [Header("Instruction board")]
+        [Tooltip("Automatically place the board to the right of the piles facing the player. Disable for manual placement.")]
         public bool autoPlace = true;
-        [Tooltip("自动放置时，提示牌中心离地多高（米）")]
+        [Tooltip("Automatic board centre height above ground in metres.")]
         public float boardHeight = 1.35f;
-        [Tooltip("自动放置时，提示牌离最右边雪堆多远（米）")]
+        [Tooltip("Automatic spacing from the rightmost pile in metres.")]
         public float sideGap = 0.85f;
 
         public string title = "HOW TO PLAY";
@@ -44,21 +44,21 @@ namespace Part3.Snowball
         public Color titleColor = new Color(0.72f, 0.9f, 1f);
         public Color bodyColor  = Color.white;
 
-        [Header("雪团上方的小提示")]
+        [Header("Snowball hints")]
         public bool  showBallHints = true;
         public float ballHintCharacterSize = 0.0045f;
-        [Tooltip("压实程度低于这个就提示“太松”（和 SnowballProjectile 的 Loose Threshold 一样）")]
+        [Tooltip("Show the loose-snow hint below this packing threshold. Match the projectile's Loose Threshold.")]
         public float looseThreshold = 0.2f;
-        [Tooltip("不规则程度高于这个就提示“要搓圆”")]
+        [Tooltip("Show the rounding hint above this irregularity threshold.")]
         public float lumpyThreshold = 0.35f;
 
         static SnowballHowToPlay s_Instance;
 
         Font m_Font;
-        readonly List<TextMesh[]> m_BallTags = new List<TextMesh[]>();   // [阴影, 文字]
+        readonly List<TextMesh[]> m_BallTags = new List<TextMesh[]>();   // Shadow and foreground text meshes.
 
         // ─────────────────────────────────────────────────────────────
-        //  场景里有雪堆就自动生成
+        // Create a board automatically when the scene contains snow piles.
         // ─────────────────────────────────────────────────────────────
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -96,7 +96,7 @@ namespace Part3.Snowball
         }
 
         // ─────────────────────────────────────────────────────────────
-        //  提示牌
+        // Instruction board
         // ─────────────────────────────────────────────────────────────
 
         void PlaceNextToPiles()
@@ -111,7 +111,7 @@ namespace Part3.Snowball
                 transform.SetPositionAndRotation(pos, rot);
         }
 
-        /// <summary>算出提示牌该放的位置：一排雪堆的右边，朝向玩家（编辑器菜单也用这个）。</summary>
+        /// <summary>Calculate the board pose to the right of the piles facing the player. Also used by the editor menu.</summary>
         public bool ComputeAutoPose(IReadOnlyList<Vector3> piles, Vector3? viewerPosition, out Vector3 position, out Quaternion rotation)
         {
             position = transform.position;
@@ -145,7 +145,7 @@ namespace Part3.Snowball
         }
 
 #if UNITY_EDITOR
-        /// <summary>编辑器里没 Play 时，在 Scene 窗口画出提示牌的位置和大小，方便摆放。</summary>
+        /// <summary>Draw the board bounds in the Scene view for placement outside Play mode.</summary>
         void OnDrawGizmos()
         {
             if (Application.isPlaying) return;
@@ -165,7 +165,7 @@ namespace Part3.Snowball
             var titleText = MakeText(transform, "Title", title, titleCharacterSize, titleColor, TextAnchor.UpperCenter, TextAlignment.Center);
             var bodyText  = MakeText(transform, "Body",  body,  bodyCharacterSize,  bodyColor,  TextAnchor.UpperLeft,   TextAlignment.Left);
 
-            // 等一帧，文字网格生成后才知道有多大
+            // Wait one frame for the text bounds.
             yield return null;
 
             Vector2 t = TextSize(titleText, 0.5f, 0.08f);
@@ -186,7 +186,7 @@ namespace Part3.Snowball
             var panelMat = MakeUnlitMaterial(panelColor);
             if (panelMat != null) panel.GetComponent<MeshRenderer>().sharedMaterial = panelMat;
 
-            // 细边框
+            // Thin border
             var frame = GameObject.CreatePrimitive(PrimitiveType.Quad);
             frame.name = "Frame";
             Destroy(frame.GetComponent<Collider>());
@@ -206,7 +206,7 @@ namespace Part3.Snowball
         }
 
         // ─────────────────────────────────────────────────────────────
-        //  雪团上方的小提示
+        // Snowball hints
         // ─────────────────────────────────────────────────────────────
 
         void LateUpdate()

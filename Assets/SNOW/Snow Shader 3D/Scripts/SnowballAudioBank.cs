@@ -5,9 +5,9 @@ using UnityEngine;
 namespace Part3.Snowball
 {
     /// <summary>
-    /// 场景里放一个：管理“雪球砸到什么材质 → 播什么声音”。
-    /// 把 freesound / soundbible 下载的音效拖到对应材质的 Clips 里即可；
-    /// 某个材质没有放音效时，会自动用程序合成的占位声。
+    /// Maps impact surfaces to sounds. Add one bank to the scene.
+    /// Assign recordings to the Clips list for each material.
+    /// Materials without recordings can use synthesized impact sounds.
     /// </summary>
     public class SnowballAudioBank : MonoBehaviour
     {
@@ -19,16 +19,16 @@ namespace Part3.Snowball
             [Range(0f, 2f)] public float volume = 1f;
         }
 
-        [Tooltip("每种材质的撞击声（每次随机选一个）")]
+        [Tooltip("Randomly choose one impact clip for this material.")]
         public List<SurfaceClips> impactClips = new List<SurfaceClips>();
 
-        [Tooltip("没有放音效的材质，使用程序合成的占位声")]
+        [Tooltip("Use synthesized sounds for materials without clips.")]
         public bool usePlaceholderWhenEmpty = true;
 
-        [Header("随机变化，让每次听起来不一样")]
+        [Header("Random pitch variation per impact")]
         [Range(0f, 0.3f)] public float pitchVariation = 0.08f;
 
-        [Header("3D 声音距离")]
+        [Header("3D audio range")]
         public float minDistance = 0.8f;
         public float maxDistance = 40f;
 
@@ -46,7 +46,7 @@ namespace Part3.Snowball
         void OnEnable()  { if (s_Instance == null) s_Instance = this; }
         void OnDisable() { if (s_Instance == this) s_Instance = null; }
 
-        /// <summary>播放撞击声。场景里没有 AudioBank 时也能工作（用占位声）。</summary>
+        /// <summary>Play an impact at the contact point, with synthesized fallback available without a bank.</summary>
         public static void PlayImpact(SnowSurfaceType type, SnowSurface surface, Vector3 position, float volume01, float pitchScale = 1f)
         {
             var bank = Instance;
@@ -54,14 +54,14 @@ namespace Part3.Snowball
             AudioClip clip = null;
             float vol = volume01;
 
-            // 1) 物体自己指定的音效
+            // Try the surface-specific override first.
             if (surface != null)
             {
                 vol *= surface.volumeMultiplier;
                 clip = PickRandom(surface.overrideClips);
             }
 
-            // 2) AudioBank 里按材质找
+            // Look up the material in the audio bank.
             if (clip == null && bank != null)
             {
                 var set = bank.Find(type);
@@ -72,7 +72,7 @@ namespace Part3.Snowball
                 }
             }
 
-            // 3) 占位音效
+            // Use the synthesized fallback.
             if (clip == null && (bank == null || bank.usePlaceholderWhenEmpty))
                 clip = SnowballSfx.GetPlaceholder(type);
 

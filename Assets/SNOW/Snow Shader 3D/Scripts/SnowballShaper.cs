@@ -7,73 +7,73 @@ using UnityEngine.XR.Interaction.Toolkit.Interactors;
 namespace Part3.Snowball
 {
     /// <summary>
-    /// 像真人一样搓雪球（挂在雪球 Prefab 上）。左右手柄就是左右手，整个过程只用 Grip 一个键，
-    /// 其他都靠手的动作，每个功能只有一种做法：
+    /// Shapes a snowball held between the controllers using the grab action.
+    /// Each action has a distinct physical gesture.
     ///
-    ///   · 抓雪：手伸进雪堆按住 Grip → 手里是一团松散、坑坑洼洼的雪
-    ///   · 变大：两只手各抓一团，碰在一起 → 合成一团更大的雪，两只手一起握着
-    ///   · 双手握：一只手拿着雪团，另一只手也按 Grip 抓住它
-    ///   · 压实：两只手握着往里挤 → 变硬、变小，被挤的方向会变扁
-    ///   · 搓圆：两只手握着互相拧、来回搓 → 越搓越圆、越光滑
-    ///   · 扔：松开一只手，另一只手甩出去松开 Grip
+    /// Gather: grab a handful of loose, uneven snow from a pile.
+    /// Merge: touch two held handfuls together to form one larger ball.
+    /// Hold with both hands: grab the held ball with the other hand.
+    /// Pack: move the hands together to harden and flatten the snow along the squeeze axis.
+    /// Round: twist or rub the hands together to smooth the surface.
+    /// Throw: release one hand, swing the other and release the ball.
     ///
-    /// 搓出来的雪球决定扔出去的效果（见 SnowballProjectile）：
-    ///   压得越实越圆，飞得越直、越不容易碎、声音越脆；松散的雪扔出去在空中就散；歪歪扭扭的会飘。
-    /// 不同雪质手感不同：湿雪最好捏，新雪（粉雪）捏不太实，冰壳雪块大、疙疙瘩瘩。
-    /// 头显里的玩法提示见 SnowballHowToPlay。
+    /// SnowballProjectile uses the resulting shape and packing.
+    /// Packed, round snow flies straighter; loose snow crumbles and irregular snow drifts.
+    /// Wet snow shapes easily; fresh snow packs less tightly and ice crust is bulky and harder to throw.
+    /// SnowballHowToPlay provides instructions in the headset.
     /// </summary>
     [RequireComponent(typeof(XRGrabInteractable))]
     public class SnowballShaper : MonoBehaviour
     {
-        [Header("显示（子物体上的雪团网格）")]
+        [Header("Snowball visuals")]
         public MeshFilter visual;
         public Renderer   visualRenderer;
 
-        [Header("雪量（1 = 一个压实的标准雪球，直径 8 cm）")]
+        [Header("Snow amount (1 = one packed ball, 8 cm in diameter)")]
         public float minSnow = 0.3f;
         public float maxSnow = 20f;
 
-        [Header("压实")]
-        [Tooltip("两只手往里挤时压实得多快")]
+        [Header("Packing")]
+        [Tooltip("Packing rate while squeezing inward.")]
         public float twoHandPackRate = 1.5f;
-        [Tooltip("完全松散的雪占的体积是压实后的多少倍")]
+        [Tooltip("Volume of fully loose snow relative to packed snow.")]
         public float looseVolume = 1.9f;
-        [Tooltip("两只手离雪球表面多远以内才算在挤 / 搓（米）")]
+        [Tooltip("Maximum hand distance from the surface for shaping in metres.")]
         public float squeezeReach = 0.2f;
-        [Tooltip("两只手靠近速度低于这个（米/秒）不算挤，过滤手柄抖动")]
+        [Tooltip("Ignore closing speeds below this value in metres per second to filter controller jitter.")]
         public float squeezeDeadzone = 0.02f;
-        [Tooltip("搓的速度低于这个（大约 弧度/秒）不算搓，过滤手柄抖动")]
+        [Tooltip("Ignore rubbing speeds below this threshold in approximate metres per second.")]
         public float rubDeadzone = 0.6f;
 
-        [Header("形状")]
-        [Tooltip("搓圆的速度")]
+        [Header("Shape")]
+        [Tooltip("Rate at which rubbing rounds the snow.")]
         public float roundRate = 1.2f;
-        [Tooltip("最扁能扁到长短轴之比多少")]
+        [Tooltip("Maximum flattening along the squeeze axis.")]
         public float maxAspect = 2.2f;
 
-        [Header("反馈")]
+        [Header("Audio")]
         [Range(0f, 1f)] public float hapticAmplitude = 0.35f;
-        [Range(0f, 1f)] public float soundVolume = 0.5f;
+        [Range(0f, 1f)] public float soundVolume = 0.2f;
 
-        [Header("手感")]
-        [Tooltip("一份雪（标准雪球）的质量 kg")]
+        [Header("Handling")]
+        [Tooltip("Mass of one standard snowball in kilograms.")]
         public float massPerSnow = 0.15f;
-        [Tooltip("扔出去的速度 = 手甩的速度 × 这个倍数，越大扔得越远")]
+        [Tooltip("Hand velocity multiplier on release. Higher values throw farther.")]
         public float baseThrowVelocityScale = 2.2f;
-        [Tooltip("最大的雪球扔出去的速度是标准雪球的多少")]
+        [Tooltip("Throw speed of a large snowball relative to a standard one.")]
         public float biggestThrowFactor = 0.75f;
 
         // ─────────────────────────────────────────────────────────────
 
-        /// <summary>雪量（1 = 标准雪球）。</summary>
+        /// <summary>Snow amount relative to a standard ball.</summary>
         public float Snow { get; private set; } = 1f;
-        /// <summary>0 = 松散的一团雪，1 = 压得很实。</summary>
+        /// <summary>Packing ranges from loose (0) to fully packed (1).</summary>
         public float Packing { get; private set; } = 0.2f;
-        /// <summary>表面坑坑洼洼的程度 0..1。</summary>
+        /// <summary>Surface roughness from 0 to 1.</summary>
         public float Lumpiness { get; private set; } = 0.3f;
-        /// <summary>半径相对标准雪球的倍数。</summary>
+        /// <summary>Radius relative to a standard ball.</summary>
         public float RadiusFactor { get; private set; } = 1f;
-        /// <summary>不规则程度 0..1（扁 + 疙瘩），越大扔出去越飘。</summary>
+        /// <summary>Irregularity from flattening and roughness. Higher values increase drift.</summary>
         public float Irregularity
         {
             get
@@ -85,9 +85,9 @@ namespace Part3.Snowball
             }
         }
         public SnowType SnowKind { get; private set; } = SnowType.Compacted;
-        /// <summary>现在有几只手握着这团雪。</summary>
+        /// <summary>Number of hands currently holding the ball.</summary>
         public int HolderCount => m_Grab != null ? m_Grab.interactorsSelecting.Count : 0;
-        /// <summary>场景里所有的雪团（玩法提示用）。</summary>
+        /// <summary>Held balls used by the instruction display.</summary>
         public static IReadOnlyList<SnowballShaper> Active => s_Active;
         public float WorldRadius => 0.5f * transform.lossyScale.x;
 
@@ -99,26 +99,26 @@ namespace Part3.Snowball
         Rigidbody m_Body;
         Vector3   m_BaseScale;
 
-        // 形状：沿雪球自身三个轴的伸缩（乘积 = 1）
+        // Shape along three local axes, normalized to a product of one.
         Vector3 m_Axis = Vector3.one;
 
-        // 雪质
+        // Snow properties
         float m_PackMul = 1f, m_MaxPacking = 1f, m_MinLump = 0.03f, m_NewSnowPacking = 0.2f;
 
-        // 网格
+        // Components
         Mesh     m_Mesh;
         Vector3[] m_Verts;
         float[]  m_Noise, m_Fluff;
         bool     m_MeshDirty = true;
         MaterialPropertyBlock m_Block;
 
-        // 双手
+        // Two-hand tracking
         bool       m_HasPrev;
         float      m_PrevDist;
         Vector3    m_PrevAB;
         Quaternion m_PrevRel;
 
-        // 声音 / 震动累计
+        // Accumulated sound and haptic feedback
         float m_SqueezeAccum, m_RubAccum;
 
         // ─────────────────────────────────────────────────────────────
@@ -128,8 +128,8 @@ namespace Part3.Snowball
             m_Id   = ++s_NextId;
             m_Grab = GetComponent<XRGrabInteractable>();
             m_Body = GetComponent<Rigidbody>();
-            m_Grab.selectMode = InteractableSelectMode.Multiple;   // 两只手可以同时握
-            // 双手抱着时雪球待在两只手中间，两手一起拉近 / 推远
+            m_Grab.selectMode = InteractableSelectMode.Multiple;   // Allow both hands to hold the ball.
+            // Keep the ball between the hands as they move together.
             if (GetComponent<SnowballTwoHandTransformer>() == null)
                 gameObject.AddComponent<SnowballTwoHandTransformer>();
             m_BaseScale = transform.localScale;
@@ -157,7 +157,7 @@ namespace Part3.Snowball
             if (m_Mesh != null) Destroy(m_Mesh);
         }
 
-        /// <summary>刚从雪堆里抓出来：一团松散的雪，雪质决定手感。</summary>
+        /// <summary>Initialize loose snow using the properties of the source pile.</summary>
         public void InitFromPile(SnowPile pile)
         {
             SetSnowType(pile != null ? pile.snowType : SnowType.Compacted);
@@ -171,7 +171,7 @@ namespace Part3.Snowball
             ApplyShape();
         }
 
-        /// <summary>桌面测试用：直接给一个大小和压实程度的雪球。</summary>
+        /// <summary>Create a ball of a specified size and packing for desktop tests.</summary>
         public void InitForTest(float radiusFactor, float packing)
         {
             SetSnowType(SnowType.Compacted);
@@ -197,7 +197,7 @@ namespace Part3.Snowball
         }
 
         // ─────────────────────────────────────────────────────────────
-        //  抓 / 放
+        // Grab and release
         // ─────────────────────────────────────────────────────────────
 
         void OnGrabbed(SelectEnterEventArgs args)  => m_HasPrev = false;
@@ -228,7 +228,7 @@ namespace Part3.Snowball
             if (m_MeshDirty) UpdateMesh();
         }
 
-        // ── 两只手：挤 + 搓 ────────────────────────────────────────
+        // Two-hand squeezing and rubbing
 
         bool TwoHands(IXRSelectInteractor a, IXRSelectInteractor b)
         {
@@ -238,7 +238,7 @@ namespace Part3.Snowball
             float dist = ab.magnitude;
             if (dist < 1e-4f) return false;
 
-            // 都换到左手（第一只手）的坐标里看：人整个转身、两只手一起移动时不算“搓”
+            // Take an initial hand pose so the first frame does not register as rubbing.
             Quaternion invA = Quaternion.Inverse(ta.rotation);
             Vector3    abLocal = invA * ab;
             Quaternion rel     = invA * tb.rotation;
@@ -254,8 +254,8 @@ namespace Part3.Snowball
             float width = Mathf.Max(0.02f, WidthAlong(u));
             bool changed = false;
 
-            // 挤：两只手靠近多少，就往里压多少（拉开不会把雪拉长）。
-            // 只在两只手真的贴着雪球时才算（防止用射线远距离抓住后一拉一推也能压）
+            // Measure closing speed to determine compression and the shape deformation.
+            // Require both hands near the surface to prevent remote shaping.
             float approach = m_PrevDist - dist - squeezeDeadzone * dt;
             if (approach > 0f && dist < width + squeezeReach)
             {
@@ -263,7 +263,7 @@ namespace Part3.Snowball
                 changed = true;
             }
 
-            // 搓：两只手相对转动（拧）+ 两只手掌相对错开（来回搓）。手柄本身的轻微抖动不算
+            // Combine relative twisting and tangential sliding, allowing for controller noise.
             float turn = Quaternion.Angle(m_PrevRel, rel) * Mathf.Deg2Rad;
             Vector3 lu = abLocal / dist;
             Vector3 move = abLocal - m_PrevAB;
@@ -279,7 +279,7 @@ namespace Part3.Snowball
             return changed;
         }
 
-        /// <summary>雪球沿世界方向 u 的宽度（米）。</summary>
+        /// <summary>Ball width along world direction u in metres.</summary>
         float WidthAlong(Vector3 u)
         {
             Vector3 l = transform.InverseTransformDirection(u).normalized;
@@ -289,11 +289,11 @@ namespace Part3.Snowball
 
         void Squeeze(Vector3 worldDir, float strain)
         {
-            // 压实
+            // Increase packing.
             float before = Packing;
             Packing = Mathf.Min(m_MaxPacking, Packing + strain * twoHandPackRate * m_PackMul * (1f - Packing));
 
-            // 被挤的方向变扁，其他方向鼓出来一点
+            // Flatten along the squeeze axis and expand the other axes slightly.
             Vector3 l = transform.InverseTransformDirection(worldDir).normalized;
             float k = strain * 0.5f;
             m_Axis = new Vector3(m_Axis.x * (1f - k * l.x * l.x),
@@ -301,14 +301,14 @@ namespace Part3.Snowball
                                  m_Axis.z * (1f - k * l.z * l.z));
             NormalizeAxis();
 
-            // 挤的时候表面也会平一点
+            // Compression also smooths surface irregularities.
             Lumpiness = Mathf.Max(m_MinLump, Lumpiness * (1f - strain * 0.8f));
 
             m_SqueezeAccum += strain + (Packing - before);
             if (m_SqueezeAccum >= 0.06f)
             {
                 m_SqueezeAccum = 0f;
-                Crunch(Mathf.Lerp(0.7f, 1.1f, Packing), Mathf.Lerp(0.85f, 1.3f, Packing));   // 越实越“吱吱”
+                Crunch(Mathf.Lerp(0.7f, 1.1f, Packing), Mathf.Lerp(0.85f, 1.3f, Packing));   // Packed snow squeaks more sharply.
                 HapticAll(hapticAmplitude, 0.04f);
             }
         }
@@ -325,14 +325,14 @@ namespace Part3.Snowball
             if (m_RubAccum >= 0.2f)
             {
                 m_RubAccum = 0f;
-                Crunch(0.35f, Mathf.Lerp(1.2f, 1.5f, Packing));                 // 轻轻的沙沙声
+                Crunch(0.35f, Mathf.Lerp(1.2f, 1.5f, Packing));                 // Soft rubbing sound.
                 HapticAll(hapticAmplitude * 0.4f, 0.02f);
             }
         }
 
-        // ── 桌面测试：没有头显时用键盘模拟双手（见 DesktopSnowballTester）────
+        // Keyboard simulation for DesktopSnowballTester.
 
-        /// <summary>模拟两只手沿 worldDir 方向往里挤。</summary>
+        /// <summary>Simulate squeezing along worldDir with both hands.</summary>
         public void DesktopSqueeze(Vector3 worldDir, float strain)
         {
             if (strain <= 0f || worldDir.sqrMagnitude < 1e-6f) return;
@@ -340,7 +340,7 @@ namespace Part3.Snowball
             ApplyShape();
         }
 
-        /// <summary>模拟两只手搓。</summary>
+        /// <summary>Simulate rubbing with both hands.</summary>
         public void DesktopRub(float amount)
         {
             if (amount <= 0f) return;
@@ -348,7 +348,7 @@ namespace Part3.Snowball
             ApplyShape();
         }
 
-        /// <summary>模拟再合进来一团刚抓的松雪（头显里是两只手各抓一团、碰在一起）。</summary>
+        /// <summary>Simulate merging another freshly gathered handful.</summary>
         public void DesktopMergeHandful()
         {
             float add = Mathf.Min(1f, maxSnow - Snow);
@@ -361,7 +361,7 @@ namespace Part3.Snowball
             ApplyShape();
         }
 
-        // ── 合雪：两只手各拿一团，碰到一起就合成一团 ─────────────────
+        // Merge two held snowballs on contact.
 
         bool TryMergeWithOtherHand(IXRSelectInteractor myHand)
         {
@@ -375,7 +375,7 @@ namespace Part3.Snowball
                 float touch = (WorldRadius + other.WorldRadius) * 0.85f;
                 if ((other.transform.position - transform.position).sqrMagnitude > touch * touch) continue;
 
-                // 大的那团把小的吸进来（一样大时按 ID，保证只合一次）
+                // The larger ball absorbs the smaller one. Break ties by ID to merge only once.
                 if (other.Snow > Snow || (Mathf.Approximately(other.Snow, Snow) && other.m_Id > m_Id))
                     continue;
 
@@ -399,7 +399,7 @@ namespace Part3.Snowball
 
             manager.SelectExit(otherHand, other.m_Grab);
             Destroy(other.gameObject);
-            manager.SelectEnter(otherHand, (IXRSelectInteractable)m_Grab);   // 现在两只手一起握着这一团
+            manager.SelectEnter(otherHand, (IXRSelectInteractable)m_Grab);   // Transfer the other hand to the merged ball.
 
             Crunch(0.9f, 0.9f);
             HapticAll(hapticAmplitude * 1.4f, 0.08f);
@@ -408,7 +408,7 @@ namespace Part3.Snowball
         }
 
         // ─────────────────────────────────────────────────────────────
-        //  套用到物体上
+        // Apply changes to the object.
         // ─────────────────────────────────────────────────────────────
 
         void ApplyShape()
@@ -416,7 +416,7 @@ namespace Part3.Snowball
             RadiusFactor = Mathf.Pow(Snow * Mathf.Lerp(looseVolume, 1f, Packing), 1f / 3f);
             Vector3 scale = m_BaseScale * RadiusFactor;
 
-            // 拿在手里时 XRI 每帧会套用它记住的大小，所以要同时告诉它，不然下一帧会被改回去
+            // Update the XRI target scale as well so it persists on the next frame.
             m_Grab.SetTargetLocalScale(scale);
             transform.localScale = scale;
 
@@ -430,7 +430,7 @@ namespace Part3.Snowball
 
             m_MeshDirty = true;
 
-            // 压得越实越光滑、带一点冰蓝
+            // Packed snow is smoother and slightly darker.
             if (visualRenderer != null)
             {
                 visualRenderer.GetPropertyBlock(m_Block);
@@ -455,7 +455,7 @@ namespace Part3.Snowball
         }
 
         // ─────────────────────────────────────────────────────────────
-        //  雪团网格：球面 + 形状伸缩 + 疙瘩 + 松散的毛边
+        // Mesh deformation combines shape noise, flattening, packing and loose surface detail.
         // ─────────────────────────────────────────────────────────────
 
         static Vector3[] s_Dirs;
@@ -470,7 +470,7 @@ namespace Part3.Snowball
             float R() => (float)rng.NextDouble();
             Vector3 RandDir() => new Vector3(R() * 2f - 1f, R() * 2f - 1f, R() * 2f - 1f).normalized;
 
-            // 几个大的起伏叠在一起 = 自然的雪团疙瘩
+            // Coarse deformation and fine grain give the handful a natural outline.
             var k = new[] { RandDir(), RandDir(), RandDir(), RandDir() };
             var f = new[] { 2.2f + R() * 1.5f, 3.1f + R() * 1.5f, 4.5f + R() * 2f, 6.5f + R() * 2f };
             var p = new[] { R() * 6.3f, R() * 6.3f, R() * 6.3f, R() * 6.3f };
@@ -554,7 +554,7 @@ namespace Part3.Snowball
         }
 
         // ─────────────────────────────────────────────────────────────
-        //  声音 / 震动
+        // Audio and haptics
         // ─────────────────────────────────────────────────────────────
 
         void Crunch(float loudness, float pitch)

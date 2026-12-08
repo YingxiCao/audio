@@ -6,8 +6,8 @@ using UnityEngine.SceneManagement;
 using Part3.Snowball;
 
 /// <summary>
-/// 菜单 Tools → Part3 Snowball → Add How-To-Play Board：
-/// 在当前场景雪堆的右边放一块玩法提示牌（朝向玩家），之后可以自己拖动、旋转、改文字。
+/// Tools > Part3 Snowball > Add How-To-Play Board.
+/// Place an editable board to the right of the piles, facing the player.
 /// </summary>
 static class SnowballHowToPlayMenu
 {
@@ -25,7 +25,7 @@ static class SnowballHowToPlayMenu
             {
                 Selection.activeGameObject = existing.gameObject;
                 EditorGUIUtility.PingObject(existing.gameObject);
-                Debug.Log("[Part3] 场景里已经有玩法提示牌了：" + existing.name);
+                Debug.Log("[Part3] This scene already has an instruction board: " + existing.name);
                 return;
             }
             foreach (var pile in root.GetComponentsInChildren<SnowPile>(true))
@@ -37,7 +37,7 @@ static class SnowballHowToPlayMenu
 
         if (piles.Count == 0)
         {
-            EditorUtility.DisplayDialog("Part3 Snowball", "当前场景里没有雪堆（SnowPile）。请先打开 Part3_SnowballTest 场景。", "好");
+            EditorUtility.DisplayDialog("Part3 Snowball", "This scene has no SnowPile. Open Part3_SnowballTest first.", "OK");
             return;
         }
 
@@ -46,11 +46,11 @@ static class SnowballHowToPlayMenu
         var board = go.AddComponent<SnowballHowToPlay>();
         if (board.ComputeAutoPose(piles, viewer, out var pos, out var rot))
             go.transform.SetPositionAndRotation(pos, rot);
-        board.autoPlace = false;   // 之后就用这个物体自己的位置，可以随便拖
+        board.autoPlace = false;   // Allow manual placement without recalculating the pose.
 
         EditorSceneManager.MarkSceneDirty(scene);
         Selection.activeGameObject = go;
         EditorGUIUtility.PingObject(go);
-        Debug.Log("[Part3] 已在雪堆右边放了玩法提示牌，Scene 窗口里蓝色框就是它，可以拖动调整位置。记得保存场景。");
+        Debug.Log("[Part3] Instruction board placed to the right of the piles. Drag the blue outline in the Scene view to reposition it, then save the scene.");
     }
 }

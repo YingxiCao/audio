@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace Part3.Snowball
 {
-    /// <summary>被雪球砸到的表面类型（对应 PPT 里 Snowball Impacts 的木头 / 玻璃 / 砖墙）。</summary>
+    /// <summary>Snowball impact surfaces include the wood, glass and brick examples from the exhibit.</summary>
     public enum SnowSurfaceType
     {
         Snow,
@@ -13,21 +13,21 @@ namespace Part3.Snowball
     }
 
     /// <summary>
-    /// 挂在会被雪球砸到的物体上（墙、窗户、地面、雪堆……），告诉雪球“这是什么材质”，
-    /// 雪球据此播放对应的撞击声。没有挂这个组件的物体按 Other 处理。
+    /// Attach to walls, windows, floors and piles to identify their impact material.
+    /// The projectile uses the corresponding impact sound; unmarked objects use Other.
     /// </summary>
     [DisallowMultipleComponent]
     public class SnowSurface : MonoBehaviour
     {
         public SnowSurfaceType surfaceType = SnowSurfaceType.Other;
 
-        [Tooltip("可选：只对这个物体生效的撞击音效。留空则使用场景里 SnowballAudioBank 的设置。")]
+        [Tooltip("Optional impact clips for this object. Leave empty to use the scene's SnowballAudioBank.")]
         public AudioClip[] overrideClips;
 
         [Range(0f, 2f)]
         public float volumeMultiplier = 1f;
 
-        /// <summary>找到碰撞体（或它的父物体）上的 SnowSurface。</summary>
+        /// <summary>Find a SnowSurface on the collider or its parent.</summary>
         public static SnowSurfaceType Resolve(Collider col, out SnowSurface surface)
         {
             surface = col != null ? col.GetComponentInParent<SnowSurface>() : null;

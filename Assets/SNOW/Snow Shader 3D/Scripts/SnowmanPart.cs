@@ -6,10 +6,10 @@ using UnityEngine.XR.Interaction.Toolkit.Interactables;
 namespace Part3.Snowball
 {
     /// <summary>
-    /// 雪人的一节身体（大 / 中 / 小雪球）。
-    ///   · 用手拿起来，放到底座或上一节雪球上方松手 → 自动叠上去
-    ///   · 两只手同时抓住往外拉 / 往里推 → 改变大小（XR General Grab Transformer 的双手缩放）
-    ///   · 叠好的雪人被雪球砸中或被手推 → 推倒
+    /// A large, medium or small snowman body section.
+    /// Release it over the base or a stacked section to snap it into place.
+    /// Use two hands to resize it with the XR General Grab Transformer.
+    /// A thrown snowball or a hand push can topple the stack.
     /// </summary>
     [RequireComponent(typeof(Rigidbody))]
     public class SnowmanPart : MonoBehaviour
@@ -20,7 +20,7 @@ namespace Part3.Snowball
         public Rigidbody Body      { get; private set; }
         public bool      IsHeld    => m_Grab != null && m_Grab.isSelected;
 
-        /// <summary>当前世界空间半径（会随缩放变化）。</summary>
+        /// <summary>Current world-space radius, including scale.</summary>
         public float Radius
         {
             get
@@ -72,9 +72,9 @@ namespace Part3.Snowball
 
         void OnReleased(SelectExitEventArgs args)
         {
-            if (IsHeld) return;                 // 双手缩放时只松了一只手
+            if (IsHeld) return;                 // One hand still holds the section.
 
-            // 拿起前如果是静止（kinematic）的，XRI 松手时会恢复成 kinematic，这里改回能掉落
+            // A kinematic section must be allowed to fall after release.
             Body.isKinematic = false;
             Body.useGravity  = true;
             StartCoroutine(TrySnapAfterRelease());
@@ -82,7 +82,7 @@ namespace Part3.Snowball
 
         IEnumerator TrySnapAfterRelease()
         {
-            // 等 XRI 把“扔出去的速度”处理完再判断，避免给 kinematic 刚体设速度
+            // Wait for XRI to apply throw velocity before deciding whether to make it kinematic.
             yield return new WaitForFixedUpdate();
             yield return null;
             if (IsHeld || builder == null) yield break;
@@ -128,7 +128,7 @@ namespace Part3.Snowball
         {
             if (!IsStacked || builder == null) return;
 
-            // 被扔过来的雪球砸中，速度够大就推倒雪人
+            // Topple the snowman if a thrown snowball hits fast enough.
             if (collision.collider.GetComponentInParent<SnowballProjectile>() == null) return;
             if (collision.relativeVelocity.magnitude < builder.knockOverSnowballSpeed) return;
 

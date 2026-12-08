@@ -3,10 +3,10 @@ using UnityEngine;
 namespace Part3.Snowball
 {
     /// <summary>
-    /// 堆雪人用到的程序合成声音：
-    ///   · 原创八音盒循环（背景音乐占位，换成自己的音乐文件即可替换）
-    ///   · 装饰贴上去的“啵”
-    ///   · 雪人完成时的铃声
+    /// Procedural audio for building a snowman.
+    /// An original music-box loop is available as a fallback for a recorded track.
+    /// A pop marks a decoration snapping into place.
+    /// A chime marks completion.
     /// </summary>
     public static class SnowmanSfx
     {
@@ -22,7 +22,7 @@ namespace Part3.Snowball
         }
 
         // ─────────────────────────────────────────────────────────────
-        //  原创八音盒循环：C – G – Am – F 分解和弦，每小节 8 个音
+        // Original music-box loop: C, G, Am and F arpeggios, eight notes per bar.
         // ─────────────────────────────────────────────────────────────
         public static AudioClip MusicBoxLoop
         {
@@ -44,7 +44,7 @@ namespace Part3.Snowball
             int n = Mathf.CeilToInt(duration * sr);
             var data = new float[n];
 
-            // 和弦音（MIDI 音高）
+            // Chord tones in MIDI note numbers.
             int[][] chords =
             {
                 new[] { 72, 76, 79, 84 },   // C
@@ -68,7 +68,7 @@ namespace Part3.Snowball
                 }
             }
 
-            // 循环接缝处做一点淡入淡出，避免咔哒声
+            // Fade the loop boundaries to prevent clicks.
             int fade = Mathf.Min(n / 50, sr / 50);
             for (int i = 0; i < fade; i++)
             {
@@ -135,7 +135,7 @@ namespace Part3.Snowball
 
         static float Midi(int note) => 440f * Mathf.Pow(2f, (note - 69) / 12f);
 
-        /// <summary>简单的“钟 / 八音盒”音色：基频 + 泛音，指数衰减。</summary>
+        /// <summary>Generate a bell tone from a fundamental and exponentially decaying harmonics.</summary>
         static void AddBell(float[] data, int sr, float freq, float start, float decay, float gain)
         {
             int i0 = Mathf.Max(0, Mathf.FloorToInt(start * sr));

@@ -8,55 +8,55 @@ using UnityEngine.XR.Interaction.Toolkit.Interactors;
 
 namespace Part3.Snowball
 {
-    /// <summary>四种雪（对应 PPT Exhibit 1）。</summary>
+    /// <summary>Four snow types corresponding to Exhibit 1.</summary>
     public enum SnowType
     {
-        FreshPowder,   // 新雪：松软，捏出来的雪球小、容易碎
-        Compacted,     // 压实雪：会吱吱响，标准雪球
-        WetSnow,       // 湿雪：最好捏，雪球大，声音闷
-        IceCrust       // 冰壳：硬，带冰裂声，雪球不容易碎
+        FreshPowder,   // Fresh powder: light, loose handfuls that crumble easily.
+        Compacted,     // Compacted snow: a standard ball with a firm squeak.
+        WetSnow,       // Wet snow: large, heavy handfuls that pack easily.
+        IceCrust       // Ice crust: hard and heavy, producing the largest handfuls.
     }
 
     /// <summary>
-    /// 造雪球：挂在雪堆上（需要 XR Simple Interactable）。
-    /// 玩家把手伸到雪堆上按抓取键（grip）→ 播放捏雪声 + 手柄震动 → 手里出现一团松散的雪，
-    /// 之后像真人一样用两只手挤、搓成雪球（见 SnowballShaper），松手就扔出去。整个过程只用 Grip。
-    /// 捏雪声使用组员写的 SnowSoundSynthesizer，按这堆雪的类型设置物理参数。
+    /// Attach to a snow pile with an XR Simple Interactable.
+    /// Grab near the pile to hear the snow crunch, feel haptic feedback and pick up loose snow.
+    /// Merge or shape it with both hands using the grab action, then release to throw.
+    /// SnowSoundSynthesizer generates the crunch using the pile's snow properties.
     /// </summary>
     [RequireComponent(typeof(XRSimpleInteractable))]
     public class SnowPile : MonoBehaviour
     {
-        [Header("雪的类型")]
+        [Header("Snow type")]
         public SnowType snowType = SnowType.Compacted;
 
-        [Header("雪球")]
-        [Tooltip("雪球 Prefab（需要 XR Grab Interactable + SnowballProjectile）")]
+        [Header("Snowball")]
+        [Tooltip("Snowball prefab with XR Grab Interactable and SnowballProjectile.")]
         public XRGrabInteractable snowballPrefab;
 
-        [Tooltip("场景里最多同时存在多少个从这堆雪捏出来的雪球")]
+        [Tooltip("Maximum number of live balls before older ones are recycled.")]
         public int maxSnowballs = 15;
 
-        [Tooltip("两次捏雪球之间的最短间隔（秒）")]
+        [Tooltip("Minimum interval between spawns in seconds.")]
         public float cooldown = 0.25f;
 
-        [Header("只允许近距离捏雪")]
+        [Header("Close-range gathering")]
         public bool  requireHandNearby = true;
-        [Tooltip("手离雪堆表面超过这个距离（米）就不生成雪球（防止远距离射线抓取）")]
+        [Tooltip("Maximum hand distance from the surface in metres. Prevents gathering snow with a distant ray.")]
         public float maxHandDistance = 0.45f;
 
-        [Header("声音")]
-        [Tooltip("组员的程序化雪声合成器；为空则用 makeClips 或占位声")]
+        [Header("Audio")]
+        [Tooltip("Procedural snow synthesizer. If unassigned, use recordings or the fallback sound.")]
         public SnowSoundSynthesizer crunchSynth;
 
-        [Tooltip("可选：用录音代替合成器")]
+        [Tooltip("Optional recordings that override synthesized snow.")]
         public AudioClip[] makeClips;
 
-        [Header("手柄震动")]
+        [Header("Controller haptics")]
         [Range(0f, 1f)] public float hapticAmplitude = 0.5f;
         public float hapticDuration = 0.12f;
 
         static readonly List<SnowPile> s_All = new List<SnowPile>();
-        /// <summary>场景里所有的雪堆（玩法提示牌用来找位置）。</summary>
+        /// <summary>Active snow piles used to position the instruction board.</summary>
         public static IReadOnlyList<SnowPile> All => s_All;
 
         XRSimpleInteractable m_Pile;
@@ -83,7 +83,7 @@ namespace Part3.Snowball
             m_Pile.selectEntered.RemoveListener(OnPileGrabbed);
         }
 
-        /// <summary>离 point 在 radius（米）以内的雪堆，没有就返回 null。用来判断手里的雪团有没有碰到雪堆。</summary>
+        /// <summary>Find a pile within radius metres of point, or return null. Used when adding snow to a held ball.</summary>
         public static SnowPile FindTouching(Vector3 point, float radius)
         {
             SnowPile best = null;
@@ -100,7 +100,7 @@ namespace Part3.Snowball
 
         void OnPileGrabbed(SelectEnterEventArgs args)
         {
-            // 在 select 事件里直接切换选择会嵌套调用，所以推迟到下一帧
+            // Defer the selection change to avoid nested select events.
             StartCoroutine(MakeSnowballNextFrame(args.interactorObject, args.manager));
         }
 
@@ -111,28 +111,28 @@ namespace Part3.Snowball
             if (manager == null) manager = m_Pile.interactionManager;
             if (interactor == null || manager == null) yield break;
 
-            // 先让手“放开”雪堆
+            // Spawn at most one ball per hand per frame.
             if (m_Pile.interactorsSelecting.Contains(interactor))
                 manager.SelectExit(interactor, m_Pile);
 
             if (snowballPrefab == null)
             {
-                Debug.LogWarning("[SnowPile] 没有设置 snowballPrefab", this);
+                Debug.LogWarning("[SnowPile] No snowball prefab assigned.", this);
                 yield break;
             }
 
             if (Time.time - m_LastMadeTime < cooldown) yield break;
-            if (interactor.hasSelection) yield break;             // 手里已经有东西
+            if (interactor.hasSelection) yield break;             // The hand already holds an object.
 
             Vector3 hand = interactor.GetAttachTransform(m_Pile).position;
-            // 戴头显时只允许手伸到雪堆上捏；用键鼠模拟器测试时允许用射线远距离抓，方便测试
+            // Require proximity in VR but allow distant selection during desktop simulation.
             bool headsetActive = UnityEngine.XR.XRSettings.isDeviceActive;
             if (requireHandNearby && headsetActive && DistanceToPile(hand) > maxHandDistance) yield break;
 
             m_LastMadeTime = Time.time;
             CleanupOldSnowballs();
 
-            // 抓出来的是一团松散的雪（大小、手感跟雪的类型有关），之后用手挤、搓成雪球
+            // Start with loose snow whose size and handling depend on the pile.
             var ball = Instantiate(snowballPrefab, hand, Quaternion.identity);
             var shaper = ball.GetComponent<SnowballShaper>();
             if (shaper != null) shaper.InitFromPile(this);
@@ -141,7 +141,7 @@ namespace Part3.Snowball
             var projectile = ball.GetComponent<SnowballProjectile>();
             if (projectile != null) projectile.breakSpeed *= HardnessFactor(snowType);
 
-            // 刚捏出来的雪球不要和雪堆本身相撞
+            // Prevent freshly spawned snowballs from colliding with their source pile.
             var pileCols = GetComponentsInChildren<Collider>();
             foreach (var bc in ball.GetComponentsInChildren<Collider>())
                 foreach (var pc in pileCols)
@@ -149,7 +149,7 @@ namespace Part3.Snowball
 
             m_Made.Add(ball.gameObject);
 
-            // 把雪球放进手里
+            // Deliver the ball to the hand.
             manager.SelectEnter(interactor, ball);
 
             PlayMakeSound(hand);
@@ -160,7 +160,7 @@ namespace Part3.Snowball
 
         bool HasColliders => m_Colliders != null && m_Colliders.Length > 0;
 
-        /// <summary>点到雪堆表面的距离（米）。</summary>
+        /// <summary>Distance to the pile surface in metres.</summary>
         public float DistanceToPile(Vector3 point)
         {
             if (m_Colliders == null) m_Colliders = GetComponentsInChildren<Collider>();
@@ -181,12 +181,12 @@ namespace Part3.Snowball
                 var oldest = m_Made[0];
                 m_Made.RemoveAt(0);
                 var grab = oldest != null ? oldest.GetComponent<XRGrabInteractable>() : null;
-                if (grab != null && grab.isSelected) continue;   // 别删掉手里拿着的
+                if (grab != null && grab.isSelected) continue;   // Keep any ball that is still held.
                 if (oldest != null) Destroy(oldest);
             }
         }
 
-        /// <summary>捏雪 / 往雪团上加雪的声音。</summary>
+        /// <summary>Play the sound of gathering snow or adding snow to a ball.</summary>
         public void PlayMakeSound(Vector3 position)
         {
             if (makeClips != null && makeClips.Length > 0)
@@ -205,7 +205,7 @@ namespace Part3.Snowball
             SnowballSfx.PlayAt(SnowballSfx.GetPlaceholder(SnowSurfaceType.Snow), position, 0.8f, 1f, 0.4f, 15f);
         }
 
-        /// <summary>把这堆雪的类型映射到组员合成器的五个物理参数。</summary>
+        /// <summary>Map the four snow types to the synthesizer's five physical parameters.</summary>
         public void ApplySnowTypeToSynth()
         {
             if (crunchSynth == null) return;
@@ -250,15 +250,15 @@ namespace Part3.Snowball
         {
             switch (t)
             {
-                case SnowType.FreshPowder: return 0.6f;   // 一碰就散
-                case SnowType.IceCrust:    return 1.8f;   // 硬，不容易碎
+                case SnowType.FreshPowder: return 0.6f;   // A loose handful.
+                case SnowType.IceCrust:    return 1.8f;   // Hard, bulky ice.
                 default:                   return 1f;
             }
         }
 
         /// <summary>
-        /// 手柄震动。用反射调用控制器上的 SendHapticImpulse(float, float)，
-        /// 这样不依赖 XRI 某个具体版本的类名，换版本也不会编译报错。
+        /// Send haptic feedback using the first available SendHapticImpulse(float, float) method.
+        /// Reflection avoids a compile-time dependency on a particular XRI version.
         /// </summary>
         internal static void SendHaptic(IXRSelectInteractor interactor, float amplitude, float duration)
         {
@@ -274,7 +274,7 @@ namespace Part3.Snowball
                     BindingFlags.Public | BindingFlags.Instance, null, signature, null);
                 if (method == null) continue;
                 try { method.Invoke(mb, args); return; }
-                catch { /* 忽略，继续找下一个 */ }
+                catch { /* Ignore incompatible signatures and try the next method. */ }
             }
         }
     }

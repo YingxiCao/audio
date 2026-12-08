@@ -1,0 +1,15 @@
+fileFormatVersion: 2
+guid: 88d6c593d8292c24f8680ffa333a5a21
+NativeFormatImporter:
+  externalObjects: {}
+  mainObjectFileID: 2100000
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+AssetOrigin:
+  serializedVersion: 1
+  productId: 417024
+  packageName: "Tabletop Blender \u2014 Kitchen Appliance"
+  packageVersion: 1.0
+  assetPath: Assets/Tabletop_Blender/Materials/M_Grip_Rubber_URP.mat
+  uploadId: 1019544

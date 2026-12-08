@@ -556,6 +556,95 @@ MeshCollider:
   m_Convex: 1
   m_CookingOptions: 30
   m_Mesh: {fileID: -5720265905611920598, guid: 13a5c991fc04bee44a3e46b74713dc4f, type: 3}
+--- !u!1001 &160352714
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 0}
+    m_Modifications:
+    - target: {fileID: 2024591644752810391, guid: 4fd44c96f6a077a46b2a2177808ce598, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: -0.77212
+      objectReference: {fileID: 0}
+    - target: {fileID: 2024591644752810391, guid: 4fd44c96f6a077a46b2a2177808ce598, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0.00000018642788
+      objectReference: {fileID: 0}
+    - target: {fileID: 2024591644752810391, guid: 4fd44c96f6a077a46b2a2177808ce598, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 9.773239
+      objectReference: {fileID: 0}
+    - target: {fileID: 2024591644752810391, guid: 4fd44c96f6a077a46b2a2177808ce598, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 2024591644752810391, guid: 4fd44c96f6a077a46b2a2177808ce598, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2024591644752810391, guid: 4fd44c96f6a077a46b2a2177808ce598, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2024591644752810391, guid: 4fd44c96f6a077a46b2a2177808ce598, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2024591644752810391, guid: 4fd44c96f6a077a46b2a2177808ce598, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2024591644752810391, guid: 4fd44c96f6a077a46b2a2177808ce598, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2024591644752810391, guid: 4fd44c96f6a077a46b2a2177808ce598, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2634095442472539861, guid: 4fd44c96f6a077a46b2a2177808ce598, type: 3}
+      propertyPath: m_AdditionalShaderChannelsFlag
+      value: 25
+      objectReference: {fileID: 0}
+    - target: {fileID: 3023886736713016164, guid: 4fd44c96f6a077a46b2a2177808ce598, type: 3}
+      propertyPath: m_TextStyleHashCode
+      value: -1183493901
+      objectReference: {fileID: 0}
+    - target: {fileID: 3839938083815766915, guid: 4fd44c96f6a077a46b2a2177808ce598, type: 3}
+      propertyPath: m_TextStyleHashCode
+      value: -1183493901
+      objectReference: {fileID: 0}
+    - target: {fileID: 5100920876110266582, guid: 4fd44c96f6a077a46b2a2177808ce598, type: 3}
+      propertyPath: m_TextStyleHashCode
+      value: -1183493901
+      objectReference: {fileID: 0}
+    - target: {fileID: 6329041927460677640, guid: 4fd44c96f6a077a46b2a2177808ce598, type: 3}
+      propertyPath: m_Name
+      value: VRLevelMenu
+      objectReference: {fileID: 0}
+    - target: {fileID: 8072638568406726938, guid: 4fd44c96f6a077a46b2a2177808ce598, type: 3}
+      propertyPath: m_fontColor32.rgba
+      value: 4294962098
+      objectReference: {fileID: 0}
+    - target: {fileID: 8072638568406726938, guid: 4fd44c96f6a077a46b2a2177808ce598, type: 3}
+      propertyPath: m_TextStyleHashCode
+      value: -1183493901
+      objectReference: {fileID: 0}
+    - target: {fileID: 8493653747985299940, guid: 4fd44c96f6a077a46b2a2177808ce598, type: 3}
+      propertyPath: m_TextStyleHashCode
+      value: -1183493901
+      objectReference: {fileID: 0}
+    - target: {fileID: 8864858446297790202, guid: 4fd44c96f6a077a46b2a2177808ce598, type: 3}
+      propertyPath: m_TextStyleHashCode
+      value: -1183493901
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: 4fd44c96f6a077a46b2a2177808ce598, type: 3}
 --- !u!4 &175719722 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 521555727181035328, guid: f9f107e8ecae49048bda9d4fd7e1d1ec, type: 3}
@@ -6517,7 +6606,7 @@ AudioSource:
   m_audioClip: {fileID: 0}
   m_Resource: {fileID: 0}
   m_PlayOnAwake: 0
-  m_Volume: 0.878
+  m_Volume: 1
   m_Pitch: 1
   Loop: 0
   Mute: 0
@@ -21832,3 +21921,4 @@ SceneRoots:
   - {fileID: 446248675}
   - {fileID: 977038496}
   - {fileID: 1597173610}
+  - {fileID: 160352714}

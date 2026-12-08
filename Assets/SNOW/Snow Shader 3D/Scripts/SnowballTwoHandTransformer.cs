@@ -6,15 +6,15 @@ using UnityEngine.XR.Interaction.Toolkit.Transformers;
 namespace Part3.Snowball
 {
     /// <summary>
-    /// 双手抱雪球：两只手都握着时，雪球待在两只手中间，跟着两只手一起移动、转动。
-    /// 两只手一起往身前拉 = 拉近，往外推 = 推远；只动一只手，雪球也会跟着移一半。
-    /// （XRI 默认的双手抓取只跟着第一只手走，另一只手怎么动雪球都不动。）
-    /// 只有一只手时还是用 XRI 默认的抓取方式。SnowballShaper 会自动加上这个组件。
+    /// Keep a two-handed snowball between the hands, following their combined motion.
+    /// Moving both hands carries the ball; moving one hand shifts it by half that distance.
+    /// This allows the second hand to influence the pose as well as the first.
+    /// SnowballShaper installs this transformer and retains standard XRI handling for one hand.
     /// </summary>
     [DisallowMultipleComponent]
     public class SnowballTwoHandTransformer : XRBaseGrabTransformer
     {
-        [Tooltip("第二只手刚抓上时，雪球移到两手中间用的时间（秒），免得一下跳过去")]
+        [Tooltip("Seconds to blend to the midpoint when the second hand grabs the ball.")]
         public float blendTime = 0.12f;
 
         protected override RegistrationMode registrationMode => RegistrationMode.Multiple;
@@ -28,7 +28,7 @@ namespace Part3.Snowball
             base.OnGrabCountChanged(grabInteractable, targetPose, localScale);
             if (grabInteractable.interactorsSelecting.Count < 2) return;
 
-            // 记下第二只手抓上那一刻雪球的位置和相对两只手的朝向，之后从这里平滑地移到两手中间
+            // Record the initial offset in the two-hand frame to blend smoothly to the midpoint.
             m_StartPosition  = grabInteractable.transform.position;
             m_StartTime      = Time.time;
             m_RotationOffset = Quaternion.Inverse(HandsFrame(grabInteractable)) * grabInteractable.transform.rotation;
@@ -53,7 +53,7 @@ namespace Part3.Snowball
                 targetPose.rotation = HandsFrame(grabInteractable) * m_RotationOffset;
         }
 
-        /// <summary>由两只手确定的坐标系：前方 = 第一只手指向第二只手，上方 = 两只手的平均上方。</summary>
+        /// <summary>Build a hand frame using the direction between hands and their average up direction.</summary>
         static Quaternion HandsFrame(XRGrabInteractable grabInteractable)
         {
             var ta = grabInteractable.interactorsSelecting[0].GetAttachTransform(grabInteractable);

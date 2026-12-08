@@ -98,7 +98,7 @@ public sealed class ValleyWalk : MonoBehaviour
     float? previousListenerVolume;
     void OnEnable()
     {
-        Application.onBeforeRender += RefreshGloves;
+        Application.onBeforeRender += OnBeforeRenderGloves;
         string sceneName = gameObject.scene.name;
         if (sceneName == "exhibit2sum_Guided" || sceneName == "exhibit2win_Guided")
         {
@@ -106,11 +106,11 @@ public sealed class ValleyWalk : MonoBehaviour
             AudioListener.volume *= 0.6f;
         }
     }
-    void LateUpdate() => RefreshGloves();
-    void RefreshGloves() => quest?.RefreshGloves();
+    void LateUpdate() => quest?.RefreshGloves(processUI: true);
+    void OnBeforeRenderGloves() => quest?.RefreshGloves(processUI: false);
     void OnDisable()
     {
-        Application.onBeforeRender -= RefreshGloves;
+        Application.onBeforeRender -= OnBeforeRenderGloves;
         if (previousListenerVolume.HasValue)
         {
             AudioListener.volume = previousListenerVolume.Value;

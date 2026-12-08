@@ -1,0 +1,15 @@
+fileFormatVersion: 2
+guid: 492520f2c6ed07a45b76fa4c205e80da
+NativeFormatImporter:
+  externalObjects: {}
+  mainObjectFileID: 2100000
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+AssetOrigin:
+  serializedVersion: 1
+  productId: 417024
+  packageName: "Tabletop Blender \u2014 Kitchen Appliance"
+  packageVersion: 1.0
+  assetPath: Assets/Tabletop_Blender/Materials/M_Brushed_Steel_Body_URP.mat
+  uploadId: 1019544
